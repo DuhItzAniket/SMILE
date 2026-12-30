@@ -1,4 +1,4 @@
-"""Non-overridable clinical red-flag rules for SMILE 2.0.
+"""Non-overridable clinical red-flag rules for SMILE.
 
 Safety invariant: Any triggered red flag forces rule_triage == 'refer' and
 final_triage == 'refer', regardless of any ML model probability or conformal set.

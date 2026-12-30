@@ -1,9 +1,9 @@
 /**
- * Lightweight IndexedDB offline store & outbox queue for SMILE 2.0.
+ * Lightweight IndexedDB offline store & outbox queue for SMILE.
  * Caches children, catalog items/centiles, and queues visits made while offline.
  */
 
-const DB_NAME = 'smile2_offline_db';
+const DB_NAME = 'smile_offline_db';
 const DB_VERSION = 1;
 
 function openDb() {

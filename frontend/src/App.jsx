@@ -11,6 +11,7 @@ import {
   RefreshCw,
   LogOut,
   Globe,
+  ShieldCheck,
 } from 'lucide-react';
 import Login from './pages/Login';
 import AnalyticsDashboard from './pages/AnalyticsDashboard';
@@ -19,15 +20,17 @@ import ChildPassport from './pages/ChildPassport';
 import VisitWizard from './pages/VisitWizard';
 import ReferralLoop from './pages/ReferralLoop';
 import CopilotPage from './pages/CopilotPage';
+import SecurityModal from './components/SecurityModal';
 import { I18nProvider, useI18n } from './i18n/I18nContext';
 import { clearOutboxKeys, listOutbox } from './offline/outbox';
-import api from './utils/api';
+import api, { TOKEN_KEYS, logoutSession } from './utils/api';
 
 function Shell({ offlineMode, setOfflineMode, outboxCount, onSync, syncing, children }) {
   const { t, lang, setLang, languages } = useI18n();
   const location = useLocation();
   const navigate = useNavigate();
-  const user = JSON.parse(localStorage.getItem('smile2_user') || 'null');
+  const [showSecurity, setShowSecurity] = useState(false);
+  const user = JSON.parse(localStorage.getItem(TOKEN_KEYS.user) || 'null');
 
   const navItems = [
     { to: '/', label: t('navDashboard'), icon: BarChart3 },
@@ -37,9 +40,8 @@ function Shell({ offlineMode, setOfflineMode, outboxCount, onSync, syncing, chil
     { to: '/copilot', label: t('navCopilot'), icon: MessageSquareHeart },
   ];
 
-  const handleLogout = () => {
-    localStorage.removeItem('smile2_token');
-    localStorage.removeItem('smile2_user');
+  const handleLogout = async () => {
+    await logoutSession();
     navigate('/login');
   };
 
@@ -50,7 +52,7 @@ function Shell({ offlineMode, setOfflineMode, outboxCount, onSync, syncing, chil
           <div className="flex items-center gap-6 min-w-0">
             <Link to="/" className="flex items-center gap-2 shrink-0">
               <div className="w-8 h-8 rounded-xl bg-teal-700 text-white font-bold flex items-center justify-center text-sm shadow-sm">
-                S2
+                S
               </div>
               <div className="hidden sm:block leading-tight">
                 <div className="font-bold text-slate-900 text-sm">{t('appName')}</div>
@@ -120,6 +122,15 @@ function Shell({ offlineMode, setOfflineMode, outboxCount, onSync, syncing, chil
               </div>
             )}
 
+            <button
+              onClick={() => setShowSecurity(true)}
+              className="p-1.5 rounded-lg text-slate-500 hover:text-teal-700 hover:bg-teal-50"
+              title="Session & Security"
+              aria-label="Session and Security"
+            >
+              <ShieldCheck className="w-4 h-4" />
+            </button>
+
             <button onClick={handleLogout} className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50" title={t('logout')}>
               <LogOut className="w-4 h-4" />
             </button>
@@ -130,15 +141,17 @@ function Shell({ offlineMode, setOfflineMode, outboxCount, onSync, syncing, chil
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-6">{children}</main>
 
       <footer className="border-t border-slate-200 bg-white py-3 text-center text-[11px] text-slate-400">
-        SMILE 2.0-alpha · Screening is decision support, not diagnosis · Built on WHO GSED, WHO Child Growth Standards &amp; HL7 FHIR R4
+        SMILE · v2.0.0 · Screening is decision support, not diagnosis · Built on WHO GSED, WHO Child Growth Standards &amp; HL7 FHIR R4
       </footer>
+
+      {showSecurity && <SecurityModal user={user} onClose={() => setShowSecurity(false)} />}
     </div>
   );
 }
 
 function ProtectedRoutes({ offlineMode, setOfflineMode, outboxCount, refreshOutbox, onSync, syncing }) {
-  const token = localStorage.getItem('smile2_token');
-  const user = JSON.parse(localStorage.getItem('smile2_user') || 'null');
+  const token = localStorage.getItem(TOKEN_KEYS.access);
+  const user = JSON.parse(localStorage.getItem(TOKEN_KEYS.user) || 'null');
   if (!token) return <Navigate to="/login" replace />;
 
   return (

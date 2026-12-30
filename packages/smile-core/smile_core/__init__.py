@@ -1,4 +1,4 @@
-"""SMILE 2.0 clinical & psychometric core package."""
+"""SMILE clinical & psychometric core package."""
 
 from .age import AgeResult, compute_ages
 from .cat import select_next_item

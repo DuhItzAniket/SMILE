@@ -1,4 +1,4 @@
-"""Comprehensive end-to-end tests for SMILE 2.0 FastAPI + FHIR R4 backend."""
+"""Comprehensive end-to-end tests for SMILE FastAPI + FHIR R4 backend."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 
 # Isolate DB strictly to a temporary SQLite file before importing app modules
 _TMP_DIR = tempfile.TemporaryDirectory()
-os.environ["SMILE_DATABASE_URL"] = f"sqlite:///{Path(_TMP_DIR.name) / 'test_smile2.db'}"
+os.environ["SMILE_DATABASE_URL"] = f"sqlite:///{Path(_TMP_DIR.name) / 'test_smile.db'}"
 os.environ["SMILE_ENV"] = "test"
 os.environ["SMILE_SEED_DEMO"] = "true"
 os.environ["SMILE_AI_MODE"] = "active"
@@ -47,7 +47,8 @@ def test_health_and_demo_login(client: TestClient):
     data = h.json()
     assert data["status"] == "healthy"
     assert data["onnx_model_loaded"] is True
-    assert data["model_version"] == "smile-global-prognostic-v2.0.0"
+    assert data["model_version"] == "smile-global-ensemble-v2.0.0"
+    assert set(data["ensemble_members"]) >= {"lightgbm_monotone", "catboost_monotone"}
 
     headers = _login(client, "chw_demo")
     me = client.get("/api/v2/auth/me", headers=headers)
@@ -149,8 +150,11 @@ def test_consent_gate_video_keypoints_and_assessment_invariants(client: TestClie
     a_json = assess.json()
     assert a_json["assessment"]["rule_triage"] == "refer"
     assert a_json["assessment"]["final_triage"] == "refer"
-    assert a_json["assessment"]["model_version"] == "smile-global-prognostic-v2.0.0"
+    assert a_json["assessment"]["model_version"] == "smile-global-ensemble-v2.0.0"
     assert a_json["assessment"]["ml_probability"] is not None
+    assert a_json["assessment"]["ml_severe_probability"] is not None
+    assert a_json["assessment"]["predicted_next_daz"] is not None
+    assert len(a_json["assessment"]["predicted_next_daz_ci90"]) == 2
     assert isinstance(a_json["assessment"]["conformal_set"], list)
     assert a_json["referral_created"] is not None
 
@@ -304,3 +308,100 @@ def test_audit_chain_valid_and_detects_tampering(client: TestClient):
 
     restored = client.get("/api/v2/audit/verify", headers=chw_h)
     assert restored.json()["valid"] is True
+
+
+def test_security_headers_and_demo_personas(client: TestClient):
+    personas = client.get("/api/v2/auth/demo-personas")
+    assert personas.status_code == 200
+    assert personas.headers.get("X-Content-Type-Options") == "nosniff"
+    assert personas.headers.get("X-Frame-Options") == "DENY"
+    assert "no-store" in personas.headers.get("Cache-Control", "")
+    body = personas.json()
+    assert body["demo_enabled"] is True
+    assert len(body["personas"]) == 4
+
+    meta = client.get("/fhir/R4/metadata")
+    assert meta.status_code == 200
+    assert "no-store" in meta.headers.get("Cache-Control", "")
+    assert meta.json()["software"]["name"] == "SMILE ECD Platform"
+
+
+def test_password_policy_refresh_rotation_logout_and_lockout(client: TestClient):
+    uname = f"sec_{uuid.uuid4().hex[:8]}"
+    # Weak password must be rejected with 400
+    weak = client.post(
+        "/api/v2/auth/register",
+        json={"username": uname, "full_name": "Security Test User", "password": "password123", "role": "chw"},
+    )
+    assert weak.status_code == 400
+
+    strong_pw = "SmileSecure!987"
+    reg = client.post(
+        "/api/v2/auth/register",
+        json={"username": uname, "full_name": "Security Test User", "password": strong_pw, "role": "chw"},
+    )
+    assert reg.status_code == 201, reg.text
+    access_1 = reg.json()["access_token"]
+    refresh_1 = reg.json()["refresh_token"]
+    h1 = {"Authorization": f"Bearer {access_1}"}
+
+    # Change password rejects weak password
+    bad_cp = client.post(
+        "/api/v2/auth/change-password",
+        headers=h1,
+        json={"current_password": strong_pw, "new_password": "short"},
+    )
+    assert bad_cp.status_code in (400, 422)
+
+    # Refresh token rotates once; reuse of old refresh token MUST fail with 401
+    rot = client.post("/api/v2/auth/refresh", json={"refresh_token": refresh_1})
+    assert rot.status_code == 200, rot.text
+    access_2 = rot.json()["access_token"]
+    refresh_2 = rot.json()["refresh_token"]
+    reuse = client.post("/api/v2/auth/refresh", json={"refresh_token": refresh_1})
+    assert reuse.status_code == 401
+
+    # Logout revokes both access and refresh tokens immediately
+    out = client.post(
+        "/api/v2/auth/logout",
+        headers={"Authorization": f"Bearer {access_2}"},
+        json={"refresh_token": refresh_2},
+    )
+    assert out.status_code == 200
+    assert client.get("/api/v2/auth/me", headers={"Authorization": f"Bearer {access_2}"}).status_code == 401
+    assert client.post("/api/v2/auth/refresh", json={"refresh_token": refresh_2}).status_code == 401
+
+    # Brute-force lockout on fresh user after 5 failed attempts -> HTTP 429
+    for _ in range(4):
+        fail = client.post("/api/v2/auth/login", json={"username": uname, "password": "WrongPassword!1"})
+        assert fail.status_code == 401
+    fifth = client.post("/api/v2/auth/login", json={"username": uname, "password": "WrongPassword!1"})
+    assert fifth.status_code == 429
+    blocked = client.post("/api/v2/auth/login", json={"username": uname, "password": strong_pw})
+    assert blocked.status_code == 429
+
+    # Audit ledger remains valid and contains lockout event
+    admin_h = _login(client, "supervisor_demo")
+    assert client.get("/api/v2/audit/verify", headers=admin_h).json()["valid"] is True
+    with SessionLocal() as db:
+        lockout_ev = db.query(AuditEvent).filter(AuditEvent.action == "auth.login_lockout").first()
+        assert lockout_ev is not None
+
+
+def test_trajectory_and_fhir_include_multihead_predictions(client: TestClient):
+    chw_h = _login(client, "chw_demo")
+    children = client.get("/api/v2/children", headers=chw_h).json()["items"]
+    cid = children[0]["id"]
+    traj = client.get(f"/api/v2/children/{cid}/trajectory", headers=chw_h)
+    assert traj.status_code == 200
+    visits = traj.json()["visits"]
+    assert len(visits) >= 1
+    assert "ml_severe_probability" in visits[-1]
+    assert "predicted_next_daz" in visits[-1]
+    assert "predicted_next_daz_ci90" in visits[-1]
+
+    bundle = client.get(f"/fhir/R4/Patient/{cid}/$everything", headers=chw_h).json()
+    risks = [e["resource"] for e in bundle["entry"] if e["resource"]["resourceType"] == "RiskAssessment"]
+    assert len(risks) >= 1
+    assert any("predicted_next_daz=" in n["text"] for r in risks for n in r.get("note", []))
+

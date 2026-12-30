@@ -58,7 +58,7 @@ export default function AnalyticsDashboard({ offlineMode }) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `smile2-dhis2-k5-${data.period}.json`;
+    a.download = `smile-dhis2-k5-${data.period}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -101,9 +101,20 @@ export default function AnalyticsDashboard({ offlineMode }) {
   const locoCountryChart = (s2?.leave_one_country_out_by_country || []).map((r) => ({
     country: r.country,
     Rule: r.rule_auroc,
-    HGB_Monotone: r.hist_gbdt_auroc,
+    HGB: r.hist_gbdt_auroc,
     LightGBM: r.lightgbm_auroc,
+    CatBoost: r.catboost_auroc,
+    Ensemble: r.ensemble_auroc,
   }));
+
+  const MODEL_ORDER = [
+    ['rule_baseline', 'Rule Baseline (DAZ < −1)'],
+    ['regularized_logistic', 'Regularized Logistic'],
+    ['hist_gbdt_monotone', 'HistGBDT Monotone'],
+    ['lightgbm_monotone', 'LightGBM Monotone'],
+    ['catboost_monotone', 'CatBoost Monotone'],
+    ['stacked_monotone_ensemble', 'Stacked Monotone ONNX Ensemble'],
+  ];
 
   const dcaData = s2?.held_out_test?.decision_curve || [];
 
@@ -120,7 +131,7 @@ export default function AnalyticsDashboard({ offlineMode }) {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">SMILE 2.0 Analytics &amp; Evidence</h1>
+          <h1 className="text-2xl font-bold text-slate-900">SMILE Analytics &amp; Evidence</h1>
           <p className="text-sm text-slate-500">Live loop-closure KPIs alongside verified Study 1, Study 2 &amp; Study 3 artifacts.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -279,59 +290,123 @@ export default function AnalyticsDashboard({ offlineMode }) {
 
           {/* Study 2: Real Global Model */}
           {s2 && (
-            <div className="grid lg:grid-cols-2 gap-5">
-              <div className="card p-5 space-y-3">
-                <div className="text-xs font-bold uppercase tracking-wider text-teal-700">
-                  Study 2 (Paper B) — Leave-One-Country-Out AUROC
+            <div className="space-y-5">
+              <div className="grid lg:grid-cols-2 gap-5">
+                <div className="card p-5 space-y-3">
+                  <div className="text-xs font-bold uppercase tracking-wider text-teal-700">
+                    Study 2 (Paper B) — Leave-One-Country-Out AUROC
+                  </div>
+                  <p className="text-xs text-slate-500">
+                    {s2Cohorts?.total_visits_raw?.toLocaleString()} visits · {s2Cohorts?.total_countries} countries harmonized ·{' '}
+                    {s2.dataset.n_transitions.toLocaleString()} longitudinal pairs · 11 invariant features.
+                    Naive 19-feat pooled AUROC was <strong>{s2.naive_19feat_hgb_shortcut_ablation.loco_pooled_auroc}</strong> → fixed to{' '}
+                    <strong>{s2.leakage_checks.loco_pooled_zeroshot_auroc}</strong> zero-shot / <strong>{s2.leakage_checks.loco_pooled_recalibrated_auroc}</strong> recalibrated
+                    (macro <strong>{s2.leakage_checks.loco_macro_auroc}</strong>; permutation test <strong>{s2.leakage_checks.label_permutation_auroc}</strong>).
+                  </p>
+                  <div className="h-56">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={locoCountryChart}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                        <XAxis dataKey="country" tick={{ fontSize: 11 }} />
+                        <YAxis domain={[0.4, 1.0]} tick={{ fontSize: 11 }} />
+                        <Tooltip />
+                        <Legend />
+                        <Bar dataKey="Rule" fill="#94a3b8" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="CatBoost" fill="#0d9488" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="Ensemble" fill="#4f46e5" radius={[4, 4, 0, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 text-center text-xs bg-slate-50 rounded-xl p-2.5">
+                    <div><div className="text-slate-400">Test AUROC</div><div className="font-bold text-slate-900">{s2.held_out_test.metrics.auroc}</div></div>
+                    <div><div className="text-slate-400">Mondrian Coverage</div><div className="font-bold text-emerald-700">{(s2.held_out_test.conformal.test_overall_coverage * 100).toFixed(1)}%</div></div>
+                    <div><div className="text-slate-400">Total ONNX Size</div><div className="font-bold text-slate-900">{Math.round((s2.onnx_verification.total_size_bytes || s2.onnx_verification.size_bytes || 0) / 1024)} KB</div></div>
+                  </div>
                 </div>
-                <p className="text-xs text-slate-500">
-                  {s2Cohorts?.total_visits_raw?.toLocaleString()} visits · {s2Cohorts?.total_countries} countries harmonized ·
-                  {s2.dataset.n_transitions.toLocaleString()} longitudinal pairs · 11 invariant features.
-                  Naive 19-feat pooled AUROC was <strong>{s2.naive_19feat_hgb_shortcut_ablation.loco_pooled_auroc}</strong> → fixed to{' '}
-                  <strong>{s2.leakage_checks.loco_pooled_zeroshot_auroc}</strong> zero-shot / <strong>{s2.leakage_checks.loco_pooled_recalibrated_auroc}</strong> recalibrated
-                  (macro <strong>{s2.leakage_checks.loco_macro_auroc}</strong>; permutation test <strong>{s2.leakage_checks.label_permutation_auroc}</strong>).
-                </p>
-                <div className="h-56">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={locoCountryChart}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                      <XAxis dataKey="country" tick={{ fontSize: 11 }} />
-                      <YAxis domain={[0.4, 1.0]} tick={{ fontSize: 11 }} />
-                      <Tooltip />
-                      <Legend />
-                      <Bar dataKey="Rule" fill="#94a3b8" radius={[4, 4, 0, 0]} />
-                      <Bar dataKey="HGB_Monotone" fill="#0d9488" radius={[4, 4, 0, 0]} />
-                      <Bar dataKey="LightGBM" fill="#4f46e5" radius={[4, 4, 0, 0]} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-                <div className="grid grid-cols-3 gap-2 text-center text-xs bg-slate-50 rounded-xl p-2.5">
-                  <div><div className="text-slate-400">Test AUROC</div><div className="font-bold text-slate-900">{s2.held_out_test.metrics.auroc}</div></div>
-                  <div><div className="text-slate-400">Mondrian Coverage</div><div className="font-bold text-emerald-700">{(s2.held_out_test.conformal.test_overall_coverage * 100).toFixed(1)}%</div></div>
-                  <div><div className="text-slate-400">ONNX Size / Diff</div><div className="font-bold text-slate-900">{Math.round(s2.onnx_verification.size_bytes / 1024)} KB</div></div>
+
+                <div className="card p-5 space-y-3">
+                  <div className="text-xs font-bold uppercase tracking-wider text-teal-700">
+                    Decision Curve Analysis (Held-Out Test Set)
+                  </div>
+                  <p className="text-xs text-slate-500">Net clinical benefit across referral threshold probabilities vs rule baseline and refer-all.</p>
+                  <div className="h-64">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <LineChart data={dcaData}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                        <XAxis dataKey="threshold" tick={{ fontSize: 11 }} />
+                        <YAxis tick={{ fontSize: 11 }} />
+                        <Tooltip />
+                        <Legend />
+                        <Line type="monotone" dataKey="net_benefit_model" name="SMILE Stacked ONNX" stroke="#0d9488" strokeWidth={2.5} dot={false} />
+                        <Line type="monotone" dataKey="net_benefit_rule" name="Rule (DAZ<-1)" stroke="#f59e0b" strokeWidth={2} dot={false} />
+                        <Line type="monotone" dataKey="net_benefit_refer_all" name="Refer All" stroke="#94a3b8" strokeDasharray="4 4" dot={false} />
+                      </LineChart>
+                    </ResponsiveContainer>
+                  </div>
                 </div>
               </div>
 
-              <div className="card p-5 space-y-3">
-                <div className="text-xs font-bold uppercase tracking-wider text-teal-700">
-                  Decision Curve Analysis (Held-Out Test Set)
+              <div className="card p-5 space-y-3 overflow-x-auto">
+                <div className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                  6-Model Benchmark Ladder (5-Fold GroupCV &amp; Leave-One-Country-Out)
                 </div>
-                <p className="text-xs text-slate-500">Net clinical benefit across referral threshold probabilities vs rule baseline and refer-all.</p>
-                <div className="h-64">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={dcaData}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                      <XAxis dataKey="threshold" tick={{ fontSize: 11 }} />
-                      <YAxis tick={{ fontSize: 11 }} />
-                      <Tooltip />
-                      <Legend />
-                      <Line type="monotone" dataKey="net_benefit_model" name="SMILE 2.0 ONNX" stroke="#0d9488" strokeWidth={2.5} dot={false} />
-                      <Line type="monotone" dataKey="net_benefit_rule" name="Rule (DAZ<-1)" stroke="#f59e0b" strokeWidth={2} dot={false} />
-                      <Line type="monotone" dataKey="net_benefit_refer_all" name="Refer All" stroke="#94a3b8" strokeDasharray="4 4" dot={false} />
-                    </LineChart>
-                  </ResponsiveContainer>
-                </div>
+                <table className="w-full text-xs">
+                  <thead className="text-slate-400 uppercase border-b border-slate-100">
+                    <tr>
+                      <th className="py-2 text-start">Model</th>
+                      <th className="text-end">CV AUROC</th>
+                      <th className="text-end">CV AUPRC</th>
+                      <th className="text-end">CV Brier</th>
+                      <th className="text-end">CV ECE</th>
+                      <th className="text-end">LOCO Zero</th>
+                      <th className="text-end">LOCO Recal</th>
+                      <th className="text-end">LOCO Macro</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {MODEL_ORDER.map(([key, label]) => {
+                      const cv = s2.grouped_cv_5fold?.[key];
+                      const lo = s2.leave_one_country_out_pooled?.[key];
+                      const lr = s2.leave_one_country_out_recalibrated_pooled?.[key];
+                      if (!cv || !lo) return null;
+                      const highlight = key === 'stacked_monotone_ensemble';
+                      return (
+                        <tr key={key} className={highlight ? 'bg-teal-50/70 font-semibold text-teal-950' : ''}>
+                          <td className="py-2">{label}</td>
+                          <td className="text-end">{cv.auroc}</td>
+                          <td className="text-end">{cv.auprc}</td>
+                          <td className="text-end">{cv.brier}</td>
+                          <td className="text-end">{cv.ece}</td>
+                          <td className="text-end">{lo.auroc}</td>
+                          <td className="text-end">{lr?.auroc ?? '—'}</td>
+                          <td className="text-end">{lo.macro_auroc}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </div>
+
+              {s2.secondary_heads && (
+                <div className="grid sm:grid-cols-2 gap-4">
+                  <div className="card p-5 border-rose-200/70">
+                    <div className="text-xs font-bold uppercase tracking-wider text-rose-700">Head 2 · Severe Delay (next DAZ &lt; −2)</div>
+                    <div className="grid grid-cols-3 gap-2 mt-3 text-center text-xs">
+                      <div className="bg-slate-50 rounded-xl p-2.5"><div className="text-slate-400">Test AUROC</div><div className="font-bold text-slate-900 text-base">{s2.secondary_heads.severe_delay_daz_lt_neg2.auroc}</div></div>
+                      <div className="bg-slate-50 rounded-xl p-2.5"><div className="text-slate-400">Brier</div><div className="font-bold text-slate-900 text-base">{s2.secondary_heads.severe_delay_daz_lt_neg2.brier}</div></div>
+                      <div className="bg-slate-50 rounded-xl p-2.5"><div className="text-slate-400">ECE</div><div className="font-bold text-slate-900 text-base">{s2.secondary_heads.severe_delay_daz_lt_neg2.ece}</div></div>
+                    </div>
+                  </div>
+                  <div className="card p-5 border-indigo-200/70">
+                    <div className="text-xs font-bold uppercase tracking-wider text-indigo-700">Head 3 · Next-Visit DAZ Trajectory Forecaster</div>
+                    <div className="grid grid-cols-3 gap-2 mt-3 text-center text-xs">
+                      <div className="bg-slate-50 rounded-xl p-2.5"><div className="text-slate-400">RMSE / MAE</div><div className="font-bold text-slate-900 text-base">{s2.secondary_heads.trajectory_forecaster_next_daz.rmse} / {s2.secondary_heads.trajectory_forecaster_next_daz.mae}</div></div>
+                      <div className="bg-slate-50 rounded-xl p-2.5"><div className="text-slate-400">90% PI Half-Width</div><div className="font-bold text-slate-900 text-base">±{s2.secondary_heads.trajectory_forecaster_next_daz.conformal_half_width_90}</div></div>
+                      <div className="bg-slate-50 rounded-xl p-2.5"><div className="text-slate-400">Empirical Cov.</div><div className="font-bold text-emerald-700 text-base">{(s2.secondary_heads.trajectory_forecaster_next_daz.test_interval_coverage_90 * 100).toFixed(1)}%</div></div>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

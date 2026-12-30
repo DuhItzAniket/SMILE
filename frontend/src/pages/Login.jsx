@@ -1,31 +1,45 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ShieldCheck, Globe, Stethoscope, HeartHandshake, ClipboardList, BarChart3, ArrowRight } from 'lucide-react';
-import api from '../utils/api';
+import api, { setSessionStorage } from '../utils/api';
 import { useI18n } from '../i18n/I18nContext';
 
-const PERSONAS = [
-  { username: 'chw_demo', title: 'Frontline CHW', subtitle: 'India · Offline visits & CAT', icon: ClipboardList, color: 'bg-teal-50 border-teal-200 hover:border-teal-400 text-teal-900' },
-  { username: 'parent_demo', title: 'Parent / Caregiver', subtitle: 'Kenya · Passport & Co-Pilot', icon: HeartHandshake, color: 'bg-sky-50 border-sky-200 hover:border-sky-400 text-sky-900' },
-  { username: 'clinician_demo', title: 'Pediatric Clinician', subtitle: 'Global · Outcomes & FHIR', icon: Stethoscope, color: 'bg-indigo-50 border-indigo-200 hover:border-indigo-400 text-indigo-900' },
-  { username: 'supervisor_demo', title: 'Programme Supervisor', subtitle: 'Global · Equity & Benchmarks', icon: BarChart3, color: 'bg-amber-50 border-amber-200 hover:border-amber-400 text-amber-900' },
-];
+const PERSONA_STYLE = {
+  chw_demo: { icon: ClipboardList, color: 'bg-teal-50 border-teal-200 hover:border-teal-400 text-teal-900' },
+  parent_demo: { icon: HeartHandshake, color: 'bg-sky-50 border-sky-200 hover:border-sky-400 text-sky-900' },
+  clinician_demo: { icon: Stethoscope, color: 'bg-indigo-50 border-indigo-200 hover:border-indigo-400 text-indigo-900' },
+  supervisor_demo: { icon: BarChart3, color: 'bg-amber-50 border-amber-200 hover:border-amber-400 text-amber-900' },
+};
 
 export default function Login() {
   const navigate = useNavigate();
   const { t, lang, setLang, languages } = useI18n();
   const [username, setUsername] = useState('chw_demo');
   const [password, setPassword] = useState('Smile2Demo!2026');
+  const [demoEnabled, setDemoEnabled] = useState(false);
+  const [personas, setPersonas] = useState([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    api
+      .get('/api/v2/auth/demo-personas')
+      .then(({ data }) => {
+        setDemoEnabled(Boolean(data.demo_enabled));
+        setPersonas(data.personas || []);
+      })
+      .catch(() => {
+        setDemoEnabled(false);
+        setPersonas([]);
+      });
+  }, []);
 
   const doLogin = async (u, p) => {
     setError('');
     setLoading(true);
     try {
       const { data } = await api.post('/api/v2/auth/login', { username: u, password: p });
-      localStorage.setItem('smile2_token', data.access_token);
-      localStorage.setItem('smile2_user', JSON.stringify(data.user));
+      setSessionStorage(data);
       navigate('/');
     } catch (err) {
       setError(err?.response?.data?.detail || 'Login failed. Check backend server status.');
@@ -47,7 +61,7 @@ export default function Login() {
           <div>
             <div className="flex items-center justify-between mb-8">
               <span className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider bg-white/15 px-3 py-1 rounded-full">
-                <Globe className="w-3.5 h-3.5" /> Worldwide v2.0-alpha
+                <Globe className="w-3.5 h-3.5" /> Worldwide · v2.0.0
               </span>
               <select
                 value={lang}
@@ -67,13 +81,13 @@ export default function Login() {
             </p>
             <div className="mt-8 space-y-3 text-xs text-teal-50/90">
               <div className="flex items-center gap-2"><ShieldCheck className="w-4 h-4 text-teal-300" /> WHO GSED D-score / DAZ + WHO Growth Standards</div>
-              <div className="flex items-center gap-2"><ShieldCheck className="w-4 h-4 text-teal-300" /> Calibrated Monotonic ONNX AI + Conformal Abstention</div>
-              <div className="flex items-center gap-2"><ShieldCheck className="w-4 h-4 text-teal-300" /> Non-overridable Red Flags · Tiered Parental Consent</div>
+              <div className="flex items-center gap-2"><ShieldCheck className="w-4 h-4 text-teal-300" /> Multi-Head Stacked Monotone ONNX + Conformal Abstention</div>
+              <div className="flex items-center gap-2"><ShieldCheck className="w-4 h-4 text-teal-300" /> Argon2id · JWT Rotation · Lockout · Tiered Consent</div>
               <div className="flex items-center gap-2"><ShieldCheck className="w-4 h-4 text-teal-300" /> SHA-256 Hash-Chained Audit Ledger · DHIS2 k≥5</div>
             </div>
           </div>
           <p className="text-[11px] text-teal-200/80 mt-8 border-t border-white/15 pt-4">
-            Screening is decision support, not a diagnosis. Legacy SMILE 1.0 metrics are excluded due to verified label leakage.
+            Screening is decision support, not a diagnosis. Legacy hackathon metrics are excluded due to verified label leakage.
           </p>
         </div>
 
@@ -82,37 +96,42 @@ export default function Login() {
           <h2 className="text-2xl font-bold text-slate-900">{t('loginTitle')}</h2>
           <p className="text-sm text-slate-500 mt-1">{t('loginSubtitle')}</p>
 
-          <div className="mt-6">
-            <div className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">
-              One-click Demo Personas
-            </div>
-            <div className="grid sm:grid-cols-2 gap-3">
-              {PERSONAS.map((p) => {
-                const Icon = p.icon;
-                return (
-                  <button
-                    key={p.username}
-                    type="button"
-                    disabled={loading}
-                    onClick={() => doLogin(p.username, 'Smile2Demo!2026')}
-                    className={`flex items-start gap-3 p-3.5 rounded-2xl border text-start transition ${p.color}`}
-                  >
-                    <Icon className="w-5 h-5 mt-0.5 shrink-0" />
-                    <div className="min-w-0">
-                      <div className="font-semibold text-sm">{p.title}</div>
-                      <div className="text-xs opacity-75">{p.subtitle}</div>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          {demoEnabled && personas.length > 0 && (
+            <>
+              <div className="mt-6">
+                <div className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">
+                  One-click Demo Personas
+                </div>
+                <div className="grid sm:grid-cols-2 gap-3">
+                  {personas.map((p) => {
+                    const style = PERSONA_STYLE[p.username] || PERSONA_STYLE.chw_demo;
+                    const Icon = style.icon;
+                    return (
+                      <button
+                        key={p.username}
+                        type="button"
+                        disabled={loading}
+                        onClick={() => doLogin(p.username, 'Smile2Demo!2026')}
+                        className={`flex items-start gap-3 p-3.5 rounded-2xl border text-start transition ${style.color}`}
+                      >
+                        <Icon className="w-5 h-5 mt-0.5 shrink-0" />
+                        <div className="min-w-0">
+                          <div className="font-semibold text-sm">{p.title}</div>
+                          <div className="text-xs opacity-75">{p.subtitle}</div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
 
-          <div className="my-6 flex items-center gap-3 text-xs text-slate-400">
-            <div className="flex-1 h-px bg-slate-200" /> or sign in manually <div className="flex-1 h-px bg-slate-200" />
-          </div>
+              <div className="my-6 flex items-center gap-3 text-xs text-slate-400">
+                <div className="flex-1 h-px bg-slate-200" /> or sign in manually <div className="flex-1 h-px bg-slate-200" />
+              </div>
+            </>
+          )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} className={`space-y-4 ${demoEnabled ? '' : 'mt-6'}`}>
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1">Username</label>
               <input
@@ -141,9 +160,11 @@ export default function Login() {
             <button type="submit" disabled={loading} className="btn-primary w-full">
               {loading ? 'Signing in…' : 'Sign in'} <ArrowRight className="w-4 h-4" />
             </button>
-            <p className="text-[11px] text-slate-400 text-center">
-              Demo password: <code className="bg-slate-100 px-1.5 py-0.5 rounded">Smile2Demo!2026</code>
-            </p>
+            {demoEnabled && (
+              <p className="text-[11px] text-slate-400 text-center">
+                Demo password: <code className="bg-slate-100 px-1.5 py-0.5 rounded">Smile2Demo!2026</code>
+              </p>
+            )}
           </form>
         </div>
       </div>

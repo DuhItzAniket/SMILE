@@ -2,13 +2,13 @@ services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_DB: smile2
+      POSTGRES_DB: smile
       POSTGRES_USER: smile
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-smile_dev_password}
     volumes:
-      - smile2_pgdata:/var/lib/postgresql/data
+      - smile_pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U smile -d smile2"]
+      test: ["CMD-SHELL", "pg_isready -U smile -d smile"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -20,11 +20,11 @@ services:
     ports:
       - "8000:8000"
     environment:
-      SMILE_ENV: development
-      SMILE_DATABASE_URL: postgresql+psycopg2://smile:${POSTGRES_PASSWORD:-smile_dev_password}@postgres:5432/smile2
-      SMILE_SECRET_KEY: ${SMILE_SECRET_KEY:-change-me-in-production-smile-2-0}
+      SMILE_ENV: ${SMILE_ENV:-development}
+      SMILE_DATABASE_URL: postgresql+psycopg2://smile:${POSTGRES_PASSWORD:-smile_dev_password}@postgres:5432/smile
+      SMILE_SECRET_KEY: ${SMILE_SECRET_KEY:-}
       SMILE_AI_MODE: ${SMILE_AI_MODE:-active}
-      SMILE_CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173,http://localhost:8080
+      SMILE_CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://localhost:8080
       SMILE_SEED_DEMO: "true"
     depends_on:
       postgres:
@@ -40,4 +40,4 @@ services:
       - backend
 
 volumes:
-  smile2_pgdata:
+  smile_pgdata:

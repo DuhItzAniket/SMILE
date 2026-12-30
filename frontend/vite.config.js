@@ -20,4 +20,16 @@ export default defineConfig({
       '/health': 'http://127.0.0.1:8000',
     },
   },
+  build: {
+    chunkSizeWarningLimit: 600,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'react-vendor': ['react', 'react-dom', 'react-router-dom'],
+          'charts-vendor': ['recharts'],
+          'pdf-vendor': ['jspdf'],
+        },
+      },
+    },
+  },
 });

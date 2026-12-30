@@ -1,4 +1,4 @@
-"""End-to-end SMILE 2.0 clinical assessment engine combining smile-core rules, D-score/DAZ, ONNX ML, and late fusion."""
+"""End-to-end SMILE clinical assessment engine combining smile-core rules, D-score/DAZ, ONNX ML, and late fusion."""
 
 from __future__ import annotations
 

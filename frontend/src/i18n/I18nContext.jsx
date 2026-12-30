@@ -4,13 +4,13 @@ import { LANGUAGES, TRANSLATIONS } from './translations';
 const I18nContext = createContext(null);
 
 export function I18nProvider({ children }) {
-  const [lang, setLang] = useState(() => localStorage.getItem('smile2_lang') || 'en');
+  const [lang, setLang] = useState(() => localStorage.getItem('smile_lang') || 'en');
 
   useEffect(() => {
     const meta = LANGUAGES.find((l) => l.code === lang) || LANGUAGES[0];
     document.documentElement.lang = meta.code;
     document.documentElement.dir = meta.dir;
-    localStorage.setItem('smile2_lang', lang);
+    localStorage.setItem('smile_lang', lang);
   }, [lang]);
 
   const t = (key) => (TRANSLATIONS[lang] && TRANSLATIONS[lang][key]) || TRANSLATIONS.en[key] || key;

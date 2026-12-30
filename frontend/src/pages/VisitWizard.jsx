@@ -532,6 +532,28 @@ export default function VisitWizard({ offlineMode, onOutboxChange }) {
                     <div className="rounded-xl bg-slate-50 p-3"><div className="text-slate-400">M-CHAT-R</div><div className="font-bold text-slate-900">{a.mchat_band || 'N/A'}</div></div>
                   </div>
 
+                  {(a.ml_severe_probability != null || a.predicted_next_daz != null) && (
+                    <div className="grid sm:grid-cols-2 gap-3 text-xs">
+                      <div className="rounded-xl bg-rose-50/60 border border-rose-200 p-3">
+                        <div className="text-rose-700 font-semibold">Head 2 · Severe Delay Risk (next DAZ &lt; −2)</div>
+                        <div className="text-lg font-bold text-rose-900 mt-0.5">
+                          {a.ml_severe_probability != null ? `${(a.ml_severe_probability * 100).toFixed(1)}%` : '—'}
+                        </div>
+                      </div>
+                      <div className="rounded-xl bg-indigo-50/60 border border-indigo-200 p-3">
+                        <div className="text-indigo-700 font-semibold">Head 3 · Next-Visit Forecasted DAZ (90% Conformal PI)</div>
+                        <div className="text-lg font-bold text-indigo-900 mt-0.5">
+                          {a.predicted_next_daz != null ? `${a.predicted_next_daz} SD` : '—'}
+                          {a.predicted_next_daz_ci90?.length === 2 && (
+                            <span className="text-xs font-medium text-indigo-700 ms-2">
+                              [{a.predicted_next_daz_ci90[0]}, {a.predicted_next_daz_ci90[1]}]
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
                   <div className="rounded-xl bg-teal-50 border border-teal-200 p-3 text-xs text-teal-900 flex items-start gap-2">
                     <Sparkles className="w-4 h-4 shrink-0 mt-0.5" />
                     <div><strong>Decision rationale:</strong> {p?.fusion_reason}</div>

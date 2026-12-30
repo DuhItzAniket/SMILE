@@ -1,6 +1,6 @@
-# Datasheets for SMILE 2.0 Datasets & Reference Tables
+# Datasheets for SMILE Datasets & Reference Tables
 
-## 1. Open Datasets Used in SMILE 2.0
+## 1. Open Datasets Used in SMILE
 
 | Dataset | Source / DOI | License | Contents | Committed to Repo? |
 |---|---|---|---|---|

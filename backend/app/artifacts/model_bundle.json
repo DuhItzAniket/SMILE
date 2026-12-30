@@ -1,12 +1,53 @@
 {
-  "model_version": "smile-global-prognostic-v2.0.0",
-  "model_family": "HistGradientBoostingClassifier (11 invariant features, monotone-constrained, country-balanced) + Platt + Mondrian Conformal",
+  "model_version": "smile-global-ensemble-v2.0.0",
+  "model_family": "Multi-Head Stacked Monotone GBDT ONNX Ensemble (HGB + LGB + CatBoost) + Platt + Mondrian Conformal",
   "training_data": "childdevdata v1.1.0 (CC BY 4.0) harmonized onto WHO GSED D-score/DAZ (key=gsed2406)",
-  "target_definition": "Future visit (gap >= 30d) corrected DAZ < -1.0",
-  "generated_at": "2026-12-30T18:48:06.789796+00:00",
+  "target_definition": "Head 1: next DAZ < -1.0 | Head 2: next DAZ < -2.0 | Head 3: continuous next DAZ (gap >= 30d)",
+  "generated_at": "2026-12-30T19:07:57.129138+00:00",
   "onnx_filename": "prognostic_model.onnx",
-  "onnx_bytes": 73064,
-  "onnx_max_abs_diff": 7.587950540512492e-08,
+  "onnx_bytes": 641610,
+  "onnx_max_abs_diff": 1.2355316543477546e-07,
+  "ensemble_members": [
+    {
+      "name": "hist_gbdt_monotone",
+      "filename": "prognostic_model.onnx",
+      "weight": 0.0,
+      "size_bytes": 73064,
+      "onnx_max_abs_diff": 7.587950540512492e-08
+    },
+    {
+      "name": "lightgbm_monotone",
+      "filename": "prognostic_lgb.onnx",
+      "weight": 0.2363,
+      "size_bytes": 71138,
+      "onnx_max_abs_diff": 1.2355316543477546e-07
+    },
+    {
+      "name": "catboost_monotone",
+      "filename": "prognostic_cb.onnx",
+      "weight": 0.7637,
+      "size_bytes": 343144,
+      "onnx_max_abs_diff": 1.0775273259766571e-07
+    }
+  ],
+  "severe_model": {
+    "filename": "prognostic_severe_model.onnx",
+    "platt_a": 0.715081,
+    "platt_b": -0.88911,
+    "size_bytes": 76275,
+    "onnx_max_abs_diff": 9.040969141393962e-08,
+    "test_auroc": 0.843,
+    "test_brier": 0.0387
+  },
+  "trajectory_model": {
+    "filename": "trajectory_forecaster.onnx",
+    "conformal_q90": 1.4776,
+    "test_rmse": 0.9344,
+    "test_mae": 0.7518,
+    "test_coverage_90": 0.8834,
+    "size_bytes": 77989,
+    "onnx_max_abs_diff": 3.94326313379878e-07
+  },
   "feature_names": [
     "age_months",
     "sex_male",
@@ -47,18 +88,18 @@
     -1,
     -1
   ],
-  "platt_a": 0.809343,
-  "platt_b": -0.091535,
+  "platt_a": 0.762658,
+  "platt_b": -0.139832,
   "mondrian_alpha": 0.1,
-  "mondrian_q0": 0.427524,
-  "mondrian_q1": 0.867345,
-  "threshold_monitor": 0.1881,
-  "threshold_refer": 0.3444,
+  "mondrian_q0": 0.418993,
+  "mondrian_q1": 0.864129,
+  "threshold_monitor": 0.179,
+  "threshold_refer": 0.3408,
   "country_intercept_offsets": {
-    "COL": -0.904,
-    "JAM": -1.0542,
-    "NLD": 1.7158,
-    "ZAF": 0.4998
+    "COL": -0.8758,
+    "JAM": -1.0039,
+    "NLD": 1.7603,
+    "ZAF": 0.2602
   },
   "shap_method": "TreeSHAP (HistGradientBoosting)",
   "global_feature_importance": [

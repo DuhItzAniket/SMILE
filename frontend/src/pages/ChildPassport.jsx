@@ -60,7 +60,7 @@ export default function ChildPassport() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `smile2-fhir-${child.external_code}.json`;
+    a.download = `smile-fhir-${child.external_code}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -69,7 +69,7 @@ export default function ChildPassport() {
     const latest = assessments[0];
     const doc = new jsPDF();
     doc.setFontSize(18);
-    doc.text('SMILE 2.0 — Child Development Passport', 14, 20);
+    doc.text('SMILE — Child Development Passport', 14, 20);
     doc.setFontSize(11);
     doc.text(`Child: ${child.display_name} (${child.external_code})`, 14, 32);
     doc.text(`Country: ${child.country_code} | Sex: ${child.sex} | GA: ${child.gestational_age_weeks} wk`, 14, 39);
@@ -81,8 +81,9 @@ export default function ChildPassport() {
       doc.text(`Date: ${latest.assessed_at?.slice(0, 10)} | Triage: ${latest.final_triage.toUpperCase()}`, 14, 68);
       doc.text(`D-score: ${latest.d_score ?? 'N/A'} (SEM ${latest.d_sem ?? 'N/A'}) | DAZ (corr): ${latest.daz_corrected ?? 'N/A'}`, 14, 75);
       doc.text(`WHO Growth: HAZ=${latest.haz ?? 'N/A'} | WAZ=${latest.waz ?? 'N/A'} | WHZ=${latest.whz ?? 'N/A'} | HCZ=${latest.hcz ?? 'N/A'}`, 14, 82);
-      doc.text(`Model: ${latest.model_version ?? 'rules-only'} | Calibrated Risk: ${latest.ml_probability != null ? (latest.ml_probability * 100).toFixed(1) + '%' : 'N/A'}`, 14, 89);
-      doc.text(`Conformal Set: [${(latest.conformal_set || []).join(', ')}] (abstained: ${latest.conformal_abstained})`, 14, 96);
+      doc.text(`Model: ${latest.model_version ?? 'rules-only'} | Risk (DAZ<-1): ${latest.ml_probability != null ? (latest.ml_probability * 100).toFixed(1) + '%' : 'N/A'} | Severe (DAZ<-2): ${latest.ml_severe_probability != null ? (latest.ml_severe_probability * 100).toFixed(1) + '%' : 'N/A'}`, 14, 89);
+      const ciText = latest.predicted_next_daz_ci90?.length === 2 ? ` [${latest.predicted_next_daz_ci90[0]}, ${latest.predicted_next_daz_ci90[1]}]` : '';
+      doc.text(`Conformal Set: [${(latest.conformal_set || []).join(', ')}] | Next-Visit Forecast DAZ: ${latest.predicted_next_daz ?? 'N/A'}${ciText}`, 14, 96);
       doc.setFontSize(12);
       doc.text('Nurturing Care Plan', 14, 110);
       doc.setFontSize(9);
@@ -95,7 +96,7 @@ export default function ChildPassport() {
     }
     doc.setFontSize(8);
     doc.text('Decision support only — screening is not a medical diagnosis.', 14, 282);
-    doc.save(`smile2-passport-${child.external_code}.pdf`);
+    doc.save(`smile-passport-${child.external_code}.pdf`);
   };
 
   if (!child || !traj) {
@@ -212,11 +213,31 @@ export default function ChildPassport() {
               </p>
             </div>
             {latest?.ml_probability != null && (
-              <div className="text-end">
-                <div className="text-lg font-bold text-slate-900">{(latest.ml_probability * 100).toFixed(1)}%</div>
-                <div className="text-[11px] text-slate-500">
-                  Conformal: [{(latest.conformal_set || []).join(', ')}]
+              <div className="flex flex-wrap gap-4 text-end">
+                <div>
+                  <div className="text-[10px] uppercase text-slate-400 font-semibold">Risk (DAZ&lt;−1)</div>
+                  <div className="text-lg font-bold text-slate-900">{(latest.ml_probability * 100).toFixed(1)}%</div>
+                  <div className="text-[11px] text-slate-500">
+                    Conformal: [{(latest.conformal_set || []).join(', ')}]
+                  </div>
                 </div>
+                {latest.ml_severe_probability != null && (
+                  <div>
+                    <div className="text-[10px] uppercase text-rose-500 font-semibold">Severe (DAZ&lt;−2)</div>
+                    <div className="text-lg font-bold text-rose-700">{(latest.ml_severe_probability * 100).toFixed(1)}%</div>
+                  </div>
+                )}
+                {latest.predicted_next_daz != null && (
+                  <div>
+                    <div className="text-[10px] uppercase text-indigo-500 font-semibold">Next DAZ (90% PI)</div>
+                    <div className="text-lg font-bold text-indigo-700">{latest.predicted_next_daz} SD</div>
+                    {latest.predicted_next_daz_ci90?.length === 2 && (
+                      <div className="text-[11px] text-indigo-500">
+                        [{latest.predicted_next_daz_ci90[0]}, {latest.predicted_next_daz_ci90[1]}]
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             )}
           </div>

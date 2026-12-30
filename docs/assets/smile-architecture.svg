@@ -1,0 +1,184 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 680" width="1280" height="680" role="img" aria-label="SMILE 5-Layer Clinical AI and Interoperability Architecture">
+  <defs>
+    <linearGradient id="hdrGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#042f2e"/>
+      <stop offset="60%" stop-color="#0f766e"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <marker id="arrowTeal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f766e"/>
+    </marker>
+    <marker id="arrowRose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#be123c"/>
+    </marker>
+    <marker id="arrowIndigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#4338ca"/>
+    </marker>
+  </defs>
+
+  <!-- Canvas -->
+  <rect width="1280" height="680" rx="20" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+
+  <!-- Header Bar -->
+  <rect width="1280" height="72" rx="20" fill="url(#hdrGrad)"/>
+  <rect y="52" width="1280" height="20" fill="url(#hdrGrad)"/>
+  <text x="36" y="34" fill="#ffffff" font-family="ui-sans-serif, system-ui, Segoe UI, sans-serif" font-size="22" font-weight="800" letter-spacing="0.5">SMILE — System &amp; Clinical AI Architecture</text>
+  <text x="36" y="56" fill="#99f6e4" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12.5" font-weight="500">Offline-First PWA  →  Deterministic Clinical Core  →  Multi-Head ONNX + Conformal Safety  →  Hardened FastAPI  →  FHIR R4 &amp; DHIS2 (k ≥ 5)</text>
+  <rect x="1084" y="20" width="160" height="32" rx="16" fill="#14b8a6" fill-opacity="0.24" stroke="#5eead4" stroke-opacity="0.5"/>
+  <text x="1164" y="40" text-anchor="middle" fill="#ecfeff" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5" font-weight="700">RELEASE v2.0.0</text>
+
+  <!-- Layer 1: Clients -->
+  <g transform="translate(32, 92)">
+    <rect width="1216" height="90" rx="14" fill="#ecfeff" stroke="#0d9488" stroke-opacity="0.45" stroke-width="1.3"/>
+    <rect x="14" y="12" width="210" height="22" rx="11" fill="#0f766e"/>
+    <text x="119" y="27" text-anchor="middle" fill="#ffffff" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.5" font-weight="700" letter-spacing="0.7">LAYER 1 · OFFLINE-FIRST CLIENTS</text>
+
+    <g transform="translate(16, 42)" font-family="ui-sans-serif, system-ui, sans-serif">
+      <rect x="0" y="0" width="224" height="38" rx="9" fill="#ffffff" stroke="#99f6e4" stroke-width="1"/>
+      <text x="112" y="17" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="700">React 18 + Vite PWA</text>
+      <text x="112" y="31" text-anchor="middle" fill="#475569" font-size="9.8">Service Worker + Responsive UI</text>
+
+      <rect x="238" y="0" width="224" height="38" rx="9" fill="#ffffff" stroke="#99f6e4" stroke-width="1"/>
+      <text x="350" y="17" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="700">7 Languages &amp; RTL</text>
+      <text x="350" y="31" text-anchor="middle" fill="#475569" font-size="9.8">en · es · fr · ar (RTL) · hi · te · sw + TTS</text>
+
+      <rect x="476" y="0" width="228" height="38" rx="9" fill="#ffffff" stroke="#99f6e4" stroke-width="1"/>
+      <text x="590" y="17" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="700">IndexedDB Outbox Sync</text>
+      <text x="590" y="31" text-anchor="middle" fill="#475569" font-size="9.8">Idempotent client_uuid batch queue</text>
+
+      <rect x="718" y="0" width="228" height="38" rx="9" fill="#ffffff" stroke="#99f6e4" stroke-width="1"/>
+      <text x="832" y="17" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="700">Adaptive CAT + PDF Passport</text>
+      <text x="832" y="31" text-anchor="middle" fill="#475569" font-size="9.8">jsPDF export · Recharts growth curves</text>
+
+      <rect x="960" y="0" width="224" height="38" rx="9" fill="#ffffff" stroke="#99f6e4" stroke-width="1"/>
+      <text x="1072" y="17" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="700">Keypoint-Only Pose QC</text>
+      <text x="1072" y="31" text-anchor="middle" fill="#475569" font-size="9.8">0 raw video uploaded · 403 gated</text>
+    </g>
+  </g>
+
+  <!-- Arrows L1 -> L2 -->
+  <line x1="640" y1="182" x2="640" y2="206" stroke="#0f766e" stroke-width="2" marker-end="url(#arrowTeal)"/>
+  <text x="652" y="198" fill="#0f766e" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10" font-weight="600">HTTPS · Bearer JWT (30m) + Silent Refresh Rotation</text>
+
+  <!-- Layer 2: FastAPI Security & Co-Pilot -->
+  <g transform="translate(32, 208)">
+    <rect width="1216" height="94" rx="14" fill="#eef2ff" stroke="#4f46e5" stroke-opacity="0.45" stroke-width="1.3"/>
+    <rect x="14" y="12" width="290" height="22" rx="11" fill="#4338ca"/>
+    <text x="159" y="27" text-anchor="middle" fill="#ffffff" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.5" font-weight="700" letter-spacing="0.7">LAYER 2 · FASTAPI SECURITY, RBAC &amp; CO-PILOT</text>
+
+    <g transform="translate(16, 44)" font-family="ui-sans-serif, system-ui, sans-serif">
+      <rect x="0" y="0" width="224" height="40" rx="9" fill="#ffffff" stroke="#c7d2fe" stroke-width="1"/>
+      <text x="112" y="17" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="700">Argon2id + Strong Policy</text>
+      <text x="112" y="31" text-anchor="middle" fill="#475569" font-size="9.8">64 MiB · t=3 · p=4 · Rehash on login</text>
+
+      <rect x="238" y="0" width="224" height="40" rx="9" fill="#ffffff" stroke="#c7d2fe" stroke-width="1"/>
+      <text x="350" y="17" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="700">JWT Rotation &amp; Lockout</text>
+      <text x="350" y="31" text-anchor="middle" fill="#475569" font-size="9.8">JTI revocation · 5 fails → HTTP 429</text>
+
+      <rect x="476" y="0" width="228" height="40" rx="9" fill="#ffffff" stroke="#c7d2fe" stroke-width="1"/>
+      <text x="590" y="17" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="700">RBAC + Tiered Consent</text>
+      <text x="590" y="31" text-anchor="middle" fill="#475569" font-size="9.8">5 roles · DPDP §9 / GDPR Art. 8-9 (403)</text>
+
+      <rect x="718" y="0" width="228" height="40" rx="9" fill="#ffffff" stroke="#c7d2fe" stroke-width="1"/>
+      <text x="832" y="17" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="700">SHA-256 Audit Ledger</text>
+      <text x="832" y="31" text-anchor="middle" fill="#475569" font-size="9.8">Append-only chain · live /audit/verify</text>
+
+      <rect x="960" y="0" width="224" height="40" rx="9" fill="#fff1f2" stroke="#fda4af" stroke-width="1"/>
+      <text x="1072" y="17" text-anchor="middle" fill="#881337" font-size="11.5" font-weight="700">Grounded RAG Co-Pilot</text>
+      <text x="1072" y="31" text-anchor="middle" fill="#9f1239" font-size="9.8">WHO/CDC corpus + danger-sign gate</text>
+    </g>
+  </g>
+
+  <!-- Arrows L2 -> L3 (split left & right) -->
+  <line x1="336" y1="302" x2="336" y2="332" stroke="#0f766e" stroke-width="2" marker-end="url(#arrowTeal)"/>
+  <line x1="944" y1="302" x2="944" y2="332" stroke="#4338ca" stroke-width="2" marker-end="url(#arrowIndigo)"/>
+
+  <!-- Layer 3 Left: Deterministic Clinical Core -->
+  <g transform="translate(32, 334)">
+    <rect width="596" height="148" rx="14" fill="#ecfdf5" stroke="#059669" stroke-opacity="0.5" stroke-width="1.3"/>
+    <rect x="14" y="12" width="320" height="22" rx="11" fill="#047857"/>
+    <text x="174" y="27" text-anchor="middle" fill="#ffffff" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.5" font-weight="700" letter-spacing="0.7">LAYER 3A · DETERMINISTIC CORE (smile-core)</text>
+
+    <g transform="translate(16, 44)" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.8">
+      <rect x="0" y="0" width="276" height="40" rx="8" fill="#ffffff" stroke="#a7f3d0"/>
+      <text x="12" y="16" fill="#064e3b" font-weight="700">Preterm Age + WHO 2006 LMS Growth</text>
+      <text x="12" y="31" fill="#475569" font-size="9.6">24m corrected age · ±0.7 cm · HAZ/WAZ/WHZ/HCZ</text>
+
+      <rect x="288" y="0" width="276" height="40" rx="8" fill="#ffffff" stroke="#a7f3d0"/>
+      <text x="300" y="16" fill="#064e3b" font-weight="700">Exact D-score / DAZ (v2.1.0 Parity)</text>
+      <text x="300" y="31" fill="#475569" font-size="9.6">Rasch EAP · gsed2406 / gsed2510 · 136 gs1 CAT</text>
+
+      <rect x="0" y="50" width="276" height="42" rx="8" fill="#ffffff" stroke="#a7f3d0"/>
+      <text x="12" y="67" fill="#064e3b" font-weight="700">Standardized Clinical Screens</text>
+      <text x="12" y="82" fill="#475569" font-size="9.6">M-CHAT-R (rev 2/5/12) · WHO 6 motor · PHQ-2</text>
+
+      <rect x="288" y="50" width="276" height="42" rx="8" fill="#fff1f2" stroke="#f43f5e" stroke-width="1.4"/>
+      <text x="300" y="67" fill="#881337" font-weight="800">Non-Overridable Red-Flag Gate</text>
+      <text x="300" y="82" fill="#9f1239" font-size="9.6">Regression · SAM · Anemia · M-CHAT ≥ 8 → REFER</text>
+    </g>
+  </g>
+
+  <!-- Layer 3 Right: Multi-Head ONNX + Conformal -->
+  <g transform="translate(652, 334)">
+    <rect width="596" height="148" rx="14" fill="#f0f9ff" stroke="#0284c7" stroke-opacity="0.5" stroke-width="1.3"/>
+    <rect x="14" y="12" width="356" height="22" rx="11" fill="#0369a1"/>
+    <text x="192" y="27" text-anchor="middle" fill="#ffffff" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.5" font-weight="700" letter-spacing="0.7">LAYER 3B · MULTI-HEAD ONNX ENSEMBLE (627 KB CPU)</text>
+
+    <g transform="translate(16, 44)" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.8">
+      <rect x="0" y="0" width="320" height="40" rx="8" fill="#ffffff" stroke="#bae6fd"/>
+      <text x="12" y="16" fill="#0c4a6e" font-weight="700">Head 1 · Next-Visit Risk (DAZ &lt; −1)</text>
+      <text x="12" y="31" fill="#475569" font-size="9.6">CatBoost 0.764 + LGB 0.236 · CV 0.8001 · LOCO 0.7740</text>
+
+      <rect x="332" y="0" width="232" height="40" rx="8" fill="#ffffff" stroke="#bae6fd"/>
+      <text x="344" y="16" fill="#0c4a6e" font-weight="700">Head 2 · Severe (DAZ &lt; −2)</text>
+      <text x="344" y="31" fill="#475569" font-size="9.6">Test AUROC 0.843 · Brier 0.0387</text>
+
+      <rect x="0" y="50" width="276" height="42" rx="8" fill="#ffffff" stroke="#bae6fd"/>
+      <text x="12" y="67" fill="#0c4a6e" font-weight="700">Head 3 · Next-Visit DAZ Forecaster</text>
+      <text x="12" y="82" fill="#475569" font-size="9.6">RMSE 0.934 · 90% PI ±1.48 SD (88.3% emp.)</text>
+
+      <rect x="288" y="50" width="276" height="42" rx="8" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.2"/>
+      <text x="300" y="67" fill="#78350f" font-weight="700">Platt + Mondrian Conformal (90%)</text>
+      <text x="300" y="82" fill="#92400e" font-size="9.6">90.1% cov. · Abstains → specialist review</text>
+    </g>
+  </g>
+
+  <!-- Safety Fusion Bar between 3A and 3B -->
+  <line x1="628" y1="408" x2="652" y2="408" stroke="#be123c" stroke-width="2" marker-start="url(#arrowRose)"/>
+
+  <!-- Layer 4: Safety Fusion Banner -->
+  <g transform="translate(32, 498)">
+    <rect width="1216" height="42" rx="10" fill="#0f172a"/>
+    <text x="608" y="25" text-anchor="middle" fill="#f8fafc" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5" font-weight="700" letter-spacing="0.4">LATE FUSION SAFETY INVARIANT:   Red Flag → REFER (Non-Overridable)   |   Ambiguous Conformal Set → Needs Specialist Review   |   AI Shadow Mode Supported   |   Colab L4 Training Track</text>
+  </g>
+
+  <!-- Arrows Fusion -> L5 -->
+  <line x1="256" y1="540" x2="256" y2="564" stroke="#0f766e" stroke-width="2" marker-end="url(#arrowTeal)"/>
+  <line x1="640" y1="540" x2="640" y2="564" stroke="#0f766e" stroke-width="2" marker-end="url(#arrowTeal)"/>
+  <line x1="1024" y1="540" x2="1024" y2="564" stroke="#0f766e" stroke-width="2" marker-end="url(#arrowTeal)"/>
+
+  <!-- Layer 5: Persistence & Interop -->
+  <g transform="translate(32, 566)">
+    <rect width="1216" height="86" rx="14" fill="#f1f5f9" stroke="#64748b" stroke-opacity="0.45" stroke-width="1.3"/>
+    <rect x="14" y="10" width="290" height="22" rx="11" fill="#334155"/>
+    <text x="159" y="25" text-anchor="middle" fill="#ffffff" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.5" font-weight="700" letter-spacing="0.7">LAYER 5 · DATA &amp; GLOBAL INTEROPERABILITY</text>
+
+    <g transform="translate(16, 40)" font-family="ui-sans-serif, system-ui, sans-serif">
+      <rect x="0" y="0" width="286" height="36" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+      <text x="143" y="16" text-anchor="middle" fill="#0f172a" font-size="11.2" font-weight="700">SQLite WAL / PostgreSQL 16</text>
+      <text x="143" y="29" text-anchor="middle" fill="#475569" font-size="9.5">Children · Consent · Assessments · RevokedTokens</text>
+
+      <rect x="300" y="0" width="296" height="36" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+      <text x="448" y="16" text-anchor="middle" fill="#0f172a" font-size="11.2" font-weight="700">HL7 FHIR R4 Server (v4.0.1)</text>
+      <text x="448" y="29" text-anchor="middle" fill="#475569" font-size="9.5">Patient/$everything · Questionnaire · CarePlan · Provenance</text>
+
+      <rect x="610" y="0" width="286" height="36" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+      <text x="753" y="16" text-anchor="middle" fill="#0f172a" font-size="11.2" font-weight="700">DHIS2 Aggregate Export</text>
+      <text x="753" y="29" text-anchor="middle" fill="#475569" font-size="9.5">SMILE_ECD_MONTHLY · k ≥ 5 suppression · 0 PII</text>
+
+      <rect x="910" y="0" width="274" height="36" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+      <text x="1047" y="16" text-anchor="middle" fill="#0f172a" font-size="11.2" font-weight="700">Open Data Lineage</text>
+      <text x="1047" y="29" text-anchor="middle" fill="#475569" font-size="9.5">childdevdata v1.1.0 · dscore v2.1.0 · WHO LMS</text>
+    </g>
+  </g>
+</svg>

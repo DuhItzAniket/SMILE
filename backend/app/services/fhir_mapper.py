@@ -11,11 +11,11 @@ from smile_core.dscore import get_instrument_items
 def build_capability_statement() -> dict:
     return {
         "resourceType": "CapabilityStatement",
-        "id": "smile-2-0-fhir-r4",
+        "id": "smile-fhir-r4",
         "status": "active",
         "date": datetime.now(timezone.utc).date().isoformat(),
         "kind": "instance",
-        "software": {"name": "SMILE 2.0 ECD Platform", "version": "2.0.0-alpha"},
+        "software": {"name": "SMILE ECD Platform", "version": "2.0.0"},
         "fhirVersion": "4.0.1",
         "format": ["json"],
         "rest": [
@@ -151,6 +151,23 @@ def build_patient_everything_bundle(
 
         # RiskAssessment
         ra_id = f"{a.id}-risk"
+        predictions = [
+            {
+                "outcome": {"text": a.final_triage},
+                "probabilityDecimal": float(a.ml_probability) if a.ml_probability is not None else None,
+                "qualitativeRisk": {"text": f"rule={a.rule_triage}; conformal={a.conformal_set}; abstained={a.conformal_abstained}"},
+            }
+        ]
+        if a.ml_severe_probability is not None:
+            predictions.append(
+                {
+                    "outcome": {"text": "severe_delay_next_visit_daz_lt_neg2"},
+                    "probabilityDecimal": float(a.ml_severe_probability),
+                }
+            )
+        notes = [f"model_version={a.model_version or 'rules_only'}; ai_mode={a.ai_mode}"]
+        if a.predicted_next_daz is not None:
+            notes.append(f"predicted_next_daz={a.predicted_next_daz}; ci90={a.predicted_next_daz_ci90 or []}")
         entries.append(
             {
                 "fullUrl": f"urn:uuid:{ra_id}",
@@ -160,14 +177,8 @@ def build_patient_everything_bundle(
                     "status": "final",
                     "subject": {"reference": f"Patient/{child.id}"},
                     "occurrenceDateTime": eff_dt,
-                    "prediction": [
-                        {
-                            "outcome": {"text": a.final_triage},
-                            "probabilityDecimal": float(a.ml_probability) if a.ml_probability is not None else None,
-                            "qualitativeRisk": {"text": f"rule={a.rule_triage}; conformal={a.conformal_set}; abstained={a.conformal_abstained}"},
-                        }
-                    ],
-                    "note": [{"text": f"model_version={a.model_version or 'rules_only'}; ai_mode={a.ai_mode}"}],
+                    "prediction": predictions,
+                    "note": [{"text": t} for t in notes],
                 },
             }
         )
@@ -183,7 +194,7 @@ def build_patient_everything_bundle(
                         "id": cp_id,
                         "status": "active",
                         "intent": "plan",
-                        "title": "SMILE 2.0 Nurturing Care Plan",
+                        "title": "SMILE Nurturing Care Plan",
                         "subject": {"reference": f"Patient/{child.id}"},
                         "created": eff_dt,
                         "activity": [
@@ -292,7 +303,7 @@ def build_dhis2_aggregate_export(children: list[Child], assessments: list[Assess
                 data_values.append({"dataElement": de, "period": period, "orgUnit": cc, "value": val})
 
     return {
-        "dataSet": "SMILE2_ECD_MONTHLY",
+        "dataSet": "SMILE_ECD_MONTHLY",
         "period": period,
         "privacy_guarantee": f"k-anonymity small-cell suppression enforced (k >= {k_min}); zero PII exported",
         "suppressed_small_org_units": suppressed_countries,

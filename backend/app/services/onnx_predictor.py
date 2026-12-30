@@ -1,4 +1,7 @@
-"""ONNX Runtime predictor with Platt calibration, Mondrian conformal abstention, and feature explanations."""
+"""Multi-Head ONNX Runtime Predictor (Stacked Monotone GBDT Ensemble + Severe Delay + Trajectory Forecast).
+
+Zero runtime dependency on CatBoost or LightGBM — runs all verified ensemble members purely via onnxruntime CPU.
+"""
 
 from __future__ import annotations
 
@@ -15,25 +18,31 @@ from app.config import get_settings
 
 FEATURE_HUMAN_LABELS = {
     "age_months": "Child age",
-    "horizon_months": "Expected follow-up interval",
     "sex_male": "Sex covariate",
-    "gagebrth_days_imputed": "Gestational age at birth",
-    "gagebrth_missing": "Missing birth gestational age",
     "is_preterm": "Preterm birth (<37 weeks)",
-    "current_d": "Current D-score",
-    "current_sem": "Measurement uncertainty (SEM)",
     "current_daz": "Current chronological DAZ",
     "current_daz_corrected": "Current preterm-corrected DAZ",
-    "n_items": "Number of calibrated items answered",
-    "pass_proportion": "Proportion of milestones passed",
     "res_language": "Language domain residual vs age norm",
     "res_fine_motor": "Fine motor residual vs age norm",
     "res_gross_motor": "Gross motor residual vs age norm",
     "res_social_cognitive": "Social-cognitive residual vs age norm",
-    "has_prior_visit": "Prior longitudinal visit available",
     "daz_slope_per_year": "Developmental trajectory slope (DAZ/yr)",
     "min_historical_daz": "Lowest prior DAZ recorded",
 }
+
+
+def _extract_pos_probs(outputs: list) -> np.ndarray:
+    probs_out = outputs[1]
+    if isinstance(probs_out, list):
+        return np.clip(
+            np.array([float(row.get(1, row.get("1", 0.0))) for row in probs_out], dtype=np.float64),
+            1e-6,
+            1.0 - 1e-6,
+        )
+    arr = np.asarray(probs_out, dtype=np.float64)
+    if arr.ndim == 2 and arr.shape[1] >= 2:
+        return np.clip(arr[:, 1], 1e-6, 1.0 - 1e-6)
+    return np.clip(arr.ravel(), 1e-6, 1.0 - 1e-6)
 
 
 class OnnxPrognosticPredictor:
@@ -42,9 +51,6 @@ class OnnxPrognosticPredictor:
         if not bundle_path.exists():
             raise FileNotFoundError(f"Model bundle not found: {bundle_path}")
         self.bundle: dict = json.loads(bundle_path.read_text(encoding="utf-8"))
-        onnx_path = artifacts_dir / str(self.bundle["onnx_filename"])
-        self.session = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])
-        self.input_name = self.session.get_inputs()[0].name
         self.feature_names: list[str] = list(self.bundle["feature_names"])
         self.medians = np.asarray(self.bundle["feature_medians"], dtype=np.float32)
         self.platt_a = float(self.bundle["platt_a"])
@@ -59,10 +65,56 @@ class OnnxPrognosticPredictor:
             str(k): float(v) for k, v in (self.bundle.get("country_intercept_offsets") or {}).items()
         }
 
-    def _raw_predict(self, x_mat: np.ndarray) -> np.ndarray:
-        outputs = self.session.run(None, {self.input_name: x_mat.astype(np.float32)})
-        probs = np.asarray(outputs[1], dtype=np.float64)
-        return np.clip(probs[:, 1], 1e-6, 1.0 - 1e-6)
+        # Load verified ensemble members for Head 1 (at-risk / faltering)
+        self.members: list[tuple[str, float, ort.InferenceSession, str]] = []
+        raw_members = self.bundle.get("ensemble_members") or [
+            {"name": "primary", "filename": str(self.bundle["onnx_filename"]), "weight": 1.0}
+        ]
+        for m in raw_members:
+            w = float(m.get("weight", 0.0))
+            if w <= 0.0:
+                continue
+            path = artifacts_dir / str(m["filename"])
+            if not path.exists():
+                continue
+            sess = ort.InferenceSession(str(path), providers=["CPUExecutionProvider"])
+            self.members.append((str(m["name"]), w, sess, sess.get_inputs()[0].name))
+        if not self.members:
+            path = artifacts_dir / str(self.bundle["onnx_filename"])
+            sess = ort.InferenceSession(str(path), providers=["CPUExecutionProvider"])
+            self.members.append(("primary", 1.0, sess, sess.get_inputs()[0].name))
+        w_sum = sum(w for _, w, _, _ in self.members) or 1.0
+        self.members = [(n, w / w_sum, s, inp) for n, w, s, inp in self.members]
+
+        # Head 2: Severe Delay (next_daz_corrected < -2.0)
+        self.severe_sess: ort.InferenceSession | None = None
+        self.severe_input = ""
+        self.severe_a = 1.0
+        self.severe_b = 0.0
+        sev_cfg = self.bundle.get("severe_model")
+        if sev_cfg and (artifacts_dir / str(sev_cfg["filename"])).exists():
+            self.severe_sess = ort.InferenceSession(str(artifacts_dir / str(sev_cfg["filename"])), providers=["CPUExecutionProvider"])
+            self.severe_input = self.severe_sess.get_inputs()[0].name
+            self.severe_a = float(sev_cfg.get("platt_a", 1.0))
+            self.severe_b = float(sev_cfg.get("platt_b", 0.0))
+
+        # Head 3: Continuous Next-Visit DAZ Trajectory Forecaster
+        self.traj_sess: ort.InferenceSession | None = None
+        self.traj_input = ""
+        self.traj_q90 = 1.5
+        traj_cfg = self.bundle.get("trajectory_model")
+        if traj_cfg and (artifacts_dir / str(traj_cfg["filename"])).exists():
+            self.traj_sess = ort.InferenceSession(str(artifacts_dir / str(traj_cfg["filename"])), providers=["CPUExecutionProvider"])
+            self.traj_input = self.traj_sess.get_inputs()[0].name
+            self.traj_q90 = float(traj_cfg.get("conformal_q90", 1.5))
+
+    def _raw_predict_ensemble(self, x_mat: np.ndarray) -> np.ndarray:
+        x32 = x_mat.astype(np.float32)
+        blended_logit = np.zeros(x32.shape[0], dtype=np.float64)
+        for _name, weight, sess, inp_name in self.members:
+            p_m = _extract_pos_probs(sess.run(None, {inp_name: x32}))
+            blended_logit += weight * logit(p_m)
+        return np.clip(expit(blended_logit), 1e-6, 1.0 - 1e-6)
 
     def _calibrate(self, p_raw: np.ndarray, country_code: str | None = None, apply_country_recal: bool = False) -> np.ndarray:
         offset = self.country_offsets.get(str(country_code).upper(), 0.0) if (apply_country_recal and country_code) else 0.0
@@ -84,25 +136,36 @@ class OnnxPrognosticPredictor:
                 present_mask[i] = True
 
         x = row.reshape(1, -1)
-        p_raw = float(self._raw_predict(x)[0])
+        p_raw = float(self._raw_predict_ensemble(x)[0])
         p_cal = float(self._calibrate(np.array([p_raw]), country_code, apply_country_recal)[0])
 
-        # Mondrian class-conditional conformal set at significance alpha
-        include_low = p_cal <= self.q0
-        include_high = (1.0 - p_cal) <= self.q1
+        # Head 2: Severe delay probability
+        p_severe = None
+        if self.severe_sess is not None:
+            p_sev_raw = _extract_pos_probs(self.severe_sess.run(None, {self.severe_input: x}))
+            p_severe = round(float(np.clip(expit(self.severe_a * logit(p_sev_raw[0]) + self.severe_b), 1e-6, 1.0 - 1e-6)), 4)
+
+        # Head 3: Continuous next-visit DAZ forecast + 90% conformal interval
+        pred_next_daz = None
+        pred_next_ci90: list[float] = []
+        if self.traj_sess is not None:
+            val = float(np.asarray(self.traj_sess.run(None, {self.traj_input: x})[0]).ravel()[0])
+            pred_next_daz = round(val, 3)
+            pred_next_ci90 = [round(val - self.traj_q90, 3), round(val + self.traj_q90, 3)]
+
+        # Mondrian class-conditional conformal prediction set
         conformal_set: list[str] = []
-        if include_low:
+        if p_cal <= self.q0:
             conformal_set.append("low")
-        if include_high:
+        if (1.0 - p_cal) <= self.q1:
             conformal_set.append("high")
         abstained = len(conformal_set) != 1
 
-        # Interventional median-baseline explanations (finite differences in calibrated probability)
+        # Interventional median-baseline explanations (finite differences)
         perturbed = np.repeat(x, len(self.feature_names), axis=0)
         for i in range(len(self.feature_names)):
             perturbed[i, i] = self.medians[i]
-        p_pert_raw = self._raw_predict(perturbed)
-        p_pert_cal = self._calibrate(p_pert_raw, country_code, apply_country_recal)
+        p_pert_cal = self._calibrate(self._raw_predict_ensemble(perturbed), country_code, apply_country_recal)
 
         contribs = []
         for i, name in enumerate(self.feature_names):
@@ -111,7 +174,6 @@ class OnnxPrognosticPredictor:
             delta = p_cal - float(p_pert_cal[i])
             if abs(delta) < 1e-4:
                 continue
-            direction = "increases_risk" if delta > 0 else "decreases_risk"
             contribs.append(
                 {
                     "feature": name,
@@ -119,15 +181,19 @@ class OnnxPrognosticPredictor:
                     "value": round(float(row[i]), 3),
                     "baseline_median": round(float(self.medians[i]), 3),
                     "delta_probability": round(float(delta), 4),
-                    "direction": direction,
+                    "direction": "increases_risk" if delta > 0 else "decreases_risk",
                 }
             )
         contribs.sort(key=lambda c: abs(c["delta_probability"]), reverse=True)
 
         return {
             "model_version": self.model_version,
+            "ensemble_members": [n for n, _, _, _ in self.members],
             "raw_probability": round(p_raw, 4),
             "calibrated_probability": round(p_cal, 4),
+            "severe_delay_probability": p_severe,
+            "predicted_next_daz": pred_next_daz,
+            "predicted_next_daz_ci90": pred_next_ci90,
             "conformal_alpha": self.alpha,
             "conformal_set": conformal_set,
             "conformal_abstained": abstained,

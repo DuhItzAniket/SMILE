@@ -1,4 +1,4 @@
-name: SMILE 2.0 CI
+name: SMILE CI
 
 on:
   push:

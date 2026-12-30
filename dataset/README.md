@@ -13,4 +13,4 @@ An internal forensic audit (`research/audit/run_leakage_audit.py`) established t
 
 This file is retained **exclusively** so the reproducible leakage-audit notebook/script (Study 1 / Paper A) can run end-to-end.
 
-For real multi-country training and validation in **SMILE 2.0**, see `research/global_model/download_data.py` and `docs/DATASHEET.md`.
+For real multi-country training and validation in **SMILE**, see `research/global_model/download_data.py` and `docs/DATASHEET.md`.

@@ -1,6 +1,6 @@
-# SMILE 2.0 — ECD Digital Adaptation Kit (DAK) & HL7 FHIR R4 Profile Map
+# SMILE — ECD Digital Adaptation Kit (DAK) & HL7 FHIR R4 Profile Map
 
-WHO currently publishes SMART Guidelines Digital Adaptation Kits for child health (humanitarian IMCI), immunizations, and postnatal care, but **no dedicated ECD / Nurturing Care DAK**. This document defines SMILE 2.0's L2 decision logic and L3 FHIR R4 resource mapping as an open foundation.
+WHO currently publishes SMART Guidelines Digital Adaptation Kits for child health (humanitarian IMCI), immunizations, and postnatal care, but **no dedicated ECD / Nurturing Care DAK**. This document defines SMILE's L2 decision logic and L3 FHIR R4 resource mapping as an open foundation.
 
 ## 1. FHIR R4 Resource Mapping
 | Clinical Concept | FHIR R4 Resource | Terminology / System |
@@ -11,7 +11,7 @@ WHO currently publishes SMART Guidelines Digital Adaptation Kits for child healt
 | Length/Height, Weight, Head Circ | `Observation` | LOINC `8302-2`, `29463-7`, `9843-4` |
 | WHO Z-scores (HAZ, WAZ, WHZ) | `Observation` | `https://www.who.int/tools/child-growth-standards` |
 | D-score & corrected DAZ | `Observation` | `https://d-score.org` (`D-SCORE`, `DAZ`) |
-| Triage, probability & abstention | `RiskAssessment` | `rule_triage`, `conformal_set`, `abstained`, `model_version` |
+| Triage, multi-head risk, forecast & abstention | `RiskAssessment` | `rule_triage`, `conformal_set`, `abstained`, `severe_delay_next_visit_daz_lt_neg2`, `predicted_next_daz` + `ci90`, `model_version` |
 | Closed-loop referral | `ServiceRequest` | Priority (`urgent` / `routine`), `reasonCode` |
 | Nurturing Care play plan | `CarePlan` | Domain-tagged daily activities citing WHO CCD / 2020 ECD Guidelines |
 | Version traceability | `Provenance` | Pins `smile-core` version, ONNX `model_version`, and `dscore_key` |
@@ -27,9 +27,9 @@ WHO currently publishes SMART Guidelines Digital Adaptation Kits for child healt
 | `M-CHAT-R >= 8` (16–30 mo) | `priority_30d` | Refer (`MCHAT_HIGH_RISK`) | **No** |
 | `DAZ_corrected < -2.0` (≥4 items) | `priority_30d` | Refer (`SEVERE_DAZ_DELAY`) | **No** |
 | Conformal set size != 1 (`active` AI mode) | `priority_30d` | `needs_specialist_review` (abstain) | N/A |
-| Calibrated risk ≥ `threshold_refer` (`0.3444`) | `priority_30d` | Upgrade to `refer` | N/A |
+| Calibrated risk ≥ `threshold_refer` (`0.3408`) | `priority_30d` | Upgrade to `refer` | N/A |
 | `-2.0 <= DAZ_corrected < -1.0` or `M-CHAT-R 3–7` or `MAM` or `high` concern | Routine | `monitor` + rescreen 4–8 wk | Can only upgrade |
 
 ## 3. Aggregate Interoperability (DHIS2)
-- Endpoint: `GET /api/v2/analytics/dhis2-export?k_min=5`
+- Endpoint: `GET /api/v2/analytics/dhis2-export?k_min=5` (`dataSet: "SMILE_ECD_MONTHLY"`)
 - Enforces **k-anonymity small-cell suppression** (`<5_SUPPRESSED`) per org unit (`country_code`). Zero PII is exported.

@@ -21,7 +21,7 @@ export default function CopilotPage() {
       role: 'assistant',
       danger_triggered: false,
       answer:
-        'Welcome to the SMILE 2.0 grounded Co-Pilot. I retrieve answers strictly from approved WHO, UNICEF, CDC, and M-CHAT-R guidance, and run a deterministic danger-sign safety check before answering.',
+        'Welcome to the SMILE grounded Co-Pilot. I retrieve answers strictly from approved WHO, UNICEF, CDC, and M-CHAT-R guidance, and run a deterministic danger-sign safety check before answering.',
       citations: [{ id: 'who_ncf', title: 'WHO Nurturing Care Framework (2018)', source: 'Approved Guidance Corpus' }],
     },
   ]);

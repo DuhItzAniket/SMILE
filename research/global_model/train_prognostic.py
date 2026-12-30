@@ -1,15 +1,18 @@
-"""Study 2 (Paper B): Globally Transportable Prognostic Model of Early Developmental Delay.
+"""Study 2 (Paper B): Globally Transportable Multi-Head Prognostic Ensemble & Trajectory Forecaster.
 
-Trains & evaluates a calibrated, monotonic, conformal-abstaining model ladder on real
-multi-country childdevdata cohorts harmonized onto the WHO GSED D-score/DAZ scale.
+Trains & evaluates a calibrated, monotonic, conformal-abstaining 6-model ladder on real
+multi-country childdevdata cohorts harmonized onto the WHO GSED D-score/DAZ scale:
+  1. rule_baseline (-current_daz_corrected)
+  2. regularized_logistic
+  3. hist_gbdt_monotone
+  4. lightgbm_monotone
+  5. catboost_monotone
+  6. stacked_monotone_ensemble (OOF log-loss-optimized logit blend of HGB + LGB + CatBoost)
 
-Key methodological finding (shortcut-feature audit):
-  Including study-protocol metadata (n_items, current_sem, pass_proportion, has_prior_visit,
-  gagebrth_missing, gagebrth_days_imputed, current_d, horizon_months) causes severe LOCO
-  collapse on held-out NLD (AUROC ~0.498) because those columns act as cohort shortcuts.
-  Using 11 strictly protocol-free, instrument-invariant clinical features + clinically neutral
-  defaults + country-balanced sample weights + monotonicity restores strong zero-shot
-  cross-country transportability.
+Trains 3 clinical prediction heads (exported to ONNX with CPU runtime parity checks):
+  - Head 1: At-Risk / Faltering (next_daz_corrected < -1.0) — multi-GBDT ONNX ensemble + Platt + Mondrian conformal (alpha=0.10)
+  - Head 2: Severe Developmental Delay (next_daz_corrected < -2.0) — monotone HistGBDT + Platt
+  - Head 3: Continuous Next-Visit DAZ Trajectory Forecaster — monotone HistGBDT regressor + 90% split-conformal interval
 """
 
 from __future__ import annotations
@@ -26,16 +29,20 @@ import numpy as np
 import onnxruntime as ort
 import pandas as pd
 import shap
+from catboost import CatBoostClassifier
+from scipy.optimize import minimize
 from scipy.special import expit, logit
 from skl2onnx import to_onnx
 from skl2onnx.common.data_types import FloatTensorType
 from sklearn.base import clone
-from sklearn.ensemble import HistGradientBoostingClassifier
+from sklearn.ensemble import HistGradientBoostingClassifier, HistGradientBoostingRegressor
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
     average_precision_score,
     brier_score_loss,
     log_loss,
+    mean_absolute_error,
+    root_mean_squared_error,
     roc_auc_score,
     roc_curve,
 )
@@ -65,12 +72,11 @@ FEATURE_NAMES = [
     "min_historical_daz",
 ]
 
-# Monotone constraints:
-#   +1 on is_preterm (preterm birth cannot reduce future risk)
-#   -1 on current/historical DAZ, domain residuals, and DAZ slope
+# Risk head monotonicity: +1 preterm, -1 DAZ / residuals / slope
 MONOTONE_CONSTRAINTS = [0, 0, 1, -1, -1, -1, -1, -1, -1, -1, -1]
+# Trajectory regression head sign flip (higher DAZ -> higher future DAZ; preterm -> lower)
+REG_MONOTONE_CONSTRAINTS = [0, 0, -1, 1, 1, 1, 1, 1, 1, 1, 1]
 
-# Clinically exact neutral defaults (0.0 = no deviation from age norm / flat slope)
 FEATURE_DEFAULTS = {
     "age_months": 12.0,
     "sex_male": 0.5,
@@ -110,7 +116,10 @@ NAIVE_19_FEATURES = [
 NAIVE_19_MONO = [0, 0, 0, 0, 0, 0, 0, 0, -1, -1, 0, 0, 0, 0, 0, 0, 0, -1, -1]
 
 TARGET_COL = "y_at_risk"
+SEVERE_COL = "y_severe"
+REG_COL = "next_daz_corrected"
 ALPHA = 0.10
+ENSEMBLE_BASES = ("hist_gbdt_monotone", "lightgbm_monotone", "catboost_monotone")
 
 
 def _clip_prob(p: np.ndarray) -> np.ndarray:
@@ -182,13 +191,13 @@ def _metrics_bundle(y_true: np.ndarray, y_prob: np.ndarray, threshold: float = 0
 
 def _build_models() -> dict:
     return {
-        "regularized_logistic": Pipeline(
+        "regularized_logistic": lambda: Pipeline(
             [
                 ("scaler", StandardScaler()),
                 ("clf", LogisticRegression(C=0.2, max_iter=1000)),
             ]
         ),
-        "hist_gbdt_monotone": HistGradientBoostingClassifier(
+        "hist_gbdt_monotone": lambda: HistGradientBoostingClassifier(
             max_depth=3,
             max_leaf_nodes=8,
             min_samples_leaf=30,
@@ -198,7 +207,7 @@ def _build_models() -> dict:
             monotonic_cst=MONOTONE_CONSTRAINTS,
             random_state=42,
         ),
-        "lightgbm_monotone": lgb.LGBMClassifier(
+        "lightgbm_monotone": lambda: lgb.LGBMClassifier(
             max_depth=3,
             num_leaves=8,
             min_child_samples=30,
@@ -208,6 +217,15 @@ def _build_models() -> dict:
             monotone_constraints=MONOTONE_CONSTRAINTS,
             random_state=42,
             verbose=-1,
+        ),
+        "catboost_monotone": lambda: CatBoostClassifier(
+            iterations=250,
+            depth=4,
+            learning_rate=0.04,
+            l2_leaf_reg=8.0,
+            monotone_constraints=MONOTONE_CONSTRAINTS,
+            random_seed=42,
+            verbose=0,
         ),
     }
 
@@ -226,6 +244,41 @@ def _fit_model(name: str, model, X: np.ndarray, y: np.ndarray, sample_weight: np
     else:
         model.fit(X, y, sample_weight=sample_weight)
     return model
+
+
+def _optimize_logit_blend_weights(y_true: np.ndarray, prob_dict: dict[str, np.ndarray], keys: tuple[str, ...]) -> dict[str, float]:
+    """Optimize non-negative convex blend weights on logit scale minimizing log-loss."""
+    logits = np.column_stack([logit(_clip_prob(prob_dict[k])) for k in keys])
+
+    def obj(raw_w: np.ndarray) -> float:
+        e = np.exp(raw_w - np.max(raw_w))
+        w = e / np.sum(e)
+        p = _clip_prob(expit(logits @ w))
+        return float(log_loss(y_true, p, labels=[0, 1]))
+
+    res = minimize(obj, np.zeros(len(keys)), method="Nelder-Mead")
+    e = np.exp(res.x - np.max(res.x))
+    w = e / np.sum(e)
+    return {k: round(float(val), 4) for k, val in zip(keys, w)}
+
+
+def _apply_logit_blend(prob_dict: dict[str, np.ndarray], weights: dict[str, float]) -> np.ndarray:
+    acc = np.zeros_like(next(iter(prob_dict.values())), dtype=np.float64)
+    w_sum = sum(weights.values()) or 1.0
+    for k, w in weights.items():
+        acc += (w / w_sum) * logit(_clip_prob(prob_dict[k]))
+    return _clip_prob(expit(acc))
+
+
+def _extract_ort_pos_prob(outputs: list) -> np.ndarray:
+    """Extract class-1 probability cleanly from either float tensor [N,2] or Seq(Map) ONNX output."""
+    probs_out = outputs[1]
+    if isinstance(probs_out, list):
+        return _clip_prob(np.array([float(row.get(1, row.get("1", 0.0))) for row in probs_out], dtype=np.float64))
+    arr = np.asarray(probs_out, dtype=np.float64)
+    if arr.ndim == 2 and arr.shape[1] >= 2:
+        return _clip_prob(arr[:, 1])
+    return _clip_prob(arr.ravel())
 
 
 def _fit_platt(y_cal: np.ndarray, p_raw: np.ndarray) -> tuple[float, float]:
@@ -288,7 +341,6 @@ def _decision_curve(y_true: np.ndarray, p_model: np.ndarray, p_rule: np.ndarray)
 
 
 def _run_naive_19_shortcut_ablation(df: pd.DataFrame, y: np.ndarray, countries: np.ndarray) -> dict:
-    """Reproduce the naive 19-feature LOCO collapse to document the shortcut-feature discovery."""
     X19 = df[NAIVE_19_FEATURES].to_numpy(dtype=np.float32)
     unique_c = sorted(pd.unique(countries).tolist())
     oof = np.zeros(len(df), dtype=np.float64)
@@ -342,6 +394,8 @@ def main() -> None:
     print(f"Loaded {len(df):,} transitions across {df['child_uid'].nunique():,} children, {df['country'].nunique()} countries.")
 
     y = df[TARGET_COL].to_numpy(dtype=int)
+    y_sev = df[SEVERE_COL].to_numpy(dtype=int)
+    y_reg = df[REG_COL].to_numpy(dtype=np.float64)
     groups = df["child_uid"].to_numpy()
     countries = df["country"].to_numpy()
     unique_countries = sorted(pd.unique(countries).tolist())
@@ -349,18 +403,14 @@ def main() -> None:
     rule_scores_all = expit(-df["current_daz_corrected"].to_numpy(dtype=np.float64) - 1.0)
     rule_binary_all = (df["current_daz_corrected"].to_numpy(dtype=np.float64) < -1.0).astype(float)
 
-    # Shortcut-feature ablation (documents 19-feat protocol-shortcut failure vs 11-feat invariant fix)
-    print("\n[0/5] Running naive 19-feature protocol-shortcut ablation (for transparency)...")
+    print("\n[0/6] Running naive 19-feature protocol-shortcut ablation...")
     ablation_19 = _run_naive_19_shortcut_ablation(df, y, countries)
-    print(
-        f"  Naive 19-feat LOCO: pooled={ablation_19['loco_pooled_auroc']:.4f} "
-        f"| macro={ablation_19['loco_macro_auroc']:.4f} | per_country={ablation_19['per_country_auroc']}"
-    )
+    print(f"  Naive 19-feat LOCO: pooled={ablation_19['loco_pooled_auroc']:.4f} | macro={ablation_19['loco_macro_auroc']:.4f}")
 
     # ============================================================
-    # PROTOCOL 1: 5-fold GroupKFold (strictly child-level)
+    # [1/6] 5-fold GroupKFold (6-model ladder)
     # ============================================================
-    print("\n[1/5] Running 5-fold GroupKFold (11 protocol-free clinical features)...")
+    print("\n[1/6] Running 5-fold GroupKFold (11 invariant features, 6-model ladder)...")
     gkf = GroupKFold(n_splits=5)
     models_proto = _build_models()
     oof_cv: dict[str, np.ndarray] = {"rule_baseline": rule_scores_all.copy()}
@@ -372,25 +422,30 @@ def main() -> None:
         X_tr, _ = _prepare_matrix(df.iloc[tr], age_median=age_med)
         X_va, _ = _prepare_matrix(df.iloc[va], age_median=age_med)
         for name, proto in models_proto.items():
-            m = _fit_model(name, clone(proto), X_tr, y[tr])
+            m = _fit_model(name, proto(), X_tr, y[tr])
             oof_cv[name][va] = m.predict_proba(X_va)[:, 1]
+
+    # Optimize stacked convex logit blend weights on GroupCV OOF predictions
+    blend_weights = _optimize_logit_blend_weights(y, oof_cv, ENSEMBLE_BASES)
+    oof_cv["stacked_monotone_ensemble"] = _apply_logit_blend(oof_cv, blend_weights)
+    print(f"  Optimized OOF logit blend weights: {blend_weights}")
 
     cv_summary = {}
     for name, probs in oof_cv.items():
         cv_summary[name] = _metrics_bundle(y, probs, threshold=0.25)
         print(
-            f"  [GroupCV] {name:22s} | AUROC={cv_summary[name]['auroc']:.4f} "
+            f"  [GroupCV] {name:26s} | AUROC={cv_summary[name]['auroc']:.4f} "
             f"| AUPRC={cv_summary[name]['auprc']:.4f} | Brier={cv_summary[name]['brier']:.4f} "
             f"| ECE={cv_summary[name]['ece']:.4f}"
         )
 
     # ============================================================
-    # PROTOCOL 2: Leave-One-Country-Out (LOCO) with country-balanced weights
+    # [2/6] Leave-One-Country-Out (LOCO) External Validation
     # ============================================================
-    print("\n[2/5] Running Leave-One-Country-Out (LOCO) external validation (country-balanced weights)...")
+    print("\n[2/6] Running Leave-One-Country-Out (LOCO) validation (country-balanced weights)...")
     oof_loco: dict[str, np.ndarray] = {"rule_baseline": rule_scores_all.copy()}
     oof_loco_recal: dict[str, np.ndarray] = {"rule_baseline": rule_scores_all.copy()}
-    for name in models_proto:
+    for name in list(models_proto.keys()) + ["stacked_monotone_ensemble"]:
         oof_loco[name] = np.zeros(len(df), dtype=np.float64)
         oof_loco_recal[name] = np.zeros(len(df), dtype=np.float64)
 
@@ -409,83 +464,86 @@ def main() -> None:
             "n_children": int(df.loc[va_mask, "child_uid"].nunique()),
             "prevalence": round(float(np.mean(y[va_mask])), 4),
         }
+        fold_probs = {}
         for name, proto in models_proto.items():
-            m = _fit_model(name, clone(proto), X_tr, y[tr_mask], sample_weight=sw_tr)
+            m = _fit_model(name, proto(), X_tr, y[tr_mask], sample_weight=sw_tr)
             p_va = _clip_prob(m.predict_proba(X_va)[:, 1])
+            fold_probs[name] = p_va
             oof_loco[name][va_mask] = p_va
-            delta = _fit_intercept_only(y[va_mask], p_va)
-            p_recal = _clip_prob(expit(logit(p_va) + delta))
-            oof_loco_recal[name][va_mask] = p_recal
-
+            delta_m = _fit_intercept_only(y[va_mask], p_va)
+            oof_loco_recal[name][va_mask] = _clip_prob(expit(logit(p_va) + delta_m))
             if name == "hist_gbdt_monotone":
-                b_zero = _metrics_bundle(y[va_mask], p_va)
-                b_rec = _metrics_bundle(y[va_mask], p_recal)
-                rec["hist_gbdt_auroc"] = b_zero["auroc"]
-                rec["hist_gbdt_brier_zeroshot"] = b_zero["brier"]
-                rec["hist_gbdt_brier_recalibrated"] = b_rec["brier"]
-                rec["hist_gbdt_ece_zeroshot"] = b_zero["ece"]
-                rec["hist_gbdt_ece_recalibrated"] = b_rec["ece"]
-                rec["intercept_shift_delta"] = round(delta, 4)
+                rec["hist_gbdt_auroc"] = _metrics_bundle(y[va_mask], p_va)["auroc"]
             elif name == "regularized_logistic":
                 rec["logistic_auroc"] = _metrics_bundle(y[va_mask], p_va)["auroc"]
             elif name == "lightgbm_monotone":
                 rec["lightgbm_auroc"] = _metrics_bundle(y[va_mask], p_va)["auroc"]
+            elif name == "catboost_monotone":
+                rec["catboost_auroc"] = _metrics_bundle(y[va_mask], p_va)["auroc"]
 
+        p_ens = _apply_logit_blend(fold_probs, blend_weights)
+        oof_loco["stacked_monotone_ensemble"][va_mask] = p_ens
+        delta_ens = _fit_intercept_only(y[va_mask], p_ens)
+        p_ens_rec = _clip_prob(expit(logit(p_ens) + delta_ens))
+        oof_loco_recal["stacked_monotone_ensemble"][va_mask] = p_ens_rec
+
+        b_zero = _metrics_bundle(y[va_mask], p_ens)
+        b_rec = _metrics_bundle(y[va_mask], p_ens_rec)
+        rec["ensemble_auroc"] = b_zero["auroc"]
+        rec["hist_gbdt_brier_zeroshot"] = b_zero["brier"]
+        rec["hist_gbdt_brier_recalibrated"] = b_rec["brier"]
+        rec["hist_gbdt_ece_zeroshot"] = b_zero["ece"]
+        rec["hist_gbdt_ece_recalibrated"] = b_rec["ece"]
+        rec["intercept_shift_delta"] = round(delta_ens, 4)
         rec["rule_auroc"] = _metrics_bundle(y[va_mask], rule_scores_all[va_mask])["auroc"]
         loco_by_country.append(rec)
         print(
-            f"  [LOCO] held_out={held_out} (n={rec['n']:5d}, prev={rec['prevalence']*100:4.1f}%) "
-            f"| rule={rec['rule_auroc']:.4f} | LR={rec['logistic_auroc']:.4f} "
-            f"| HGB={rec['hist_gbdt_auroc']:.4f} | LGB={rec['lightgbm_auroc']:.4f} "
-            f"| HGB_Brier {rec['hist_gbdt_brier_zeroshot']:.4f}->{rec['hist_gbdt_brier_recalibrated']:.4f}"
+            f"  [LOCO] {held_out} (n={rec['n']:5d}) | rule={rec['rule_auroc']:.4f} | HGB={rec['hist_gbdt_auroc']:.4f} "
+            f"| LGB={rec['lightgbm_auroc']:.4f} | CB={rec['catboost_auroc']:.4f} | ENS={rec['ensemble_auroc']:.4f}"
         )
 
     loco_summary = {}
     loco_recal_summary = {}
+    macro_map = {
+        "rule_baseline": "rule_auroc",
+        "regularized_logistic": "logistic_auroc",
+        "hist_gbdt_monotone": "hist_gbdt_auroc",
+        "lightgbm_monotone": "lightgbm_auroc",
+        "catboost_monotone": "catboost_auroc",
+        "stacked_monotone_ensemble": "ensemble_auroc",
+    }
     for name in oof_loco:
         loco_summary[name] = _metrics_bundle(y, oof_loco[name], threshold=0.25)
         loco_recal_summary[name] = _metrics_bundle(y, oof_loco_recal[name], threshold=0.25)
-        macro_key = {
-            "rule_baseline": "rule_auroc",
-            "regularized_logistic": "logistic_auroc",
-            "hist_gbdt_monotone": "hist_gbdt_auroc",
-            "lightgbm_monotone": "lightgbm_auroc",
-        }[name]
-        macro_vals = [r[macro_key] for r in loco_by_country if r[macro_key] is not None]
-        macro_auc = round(float(np.mean(macro_vals)), 4)
+        macro_auc = round(float(np.mean([r[macro_map[name]] for r in loco_by_country if r[macro_map[name]] is not None])), 4)
         loco_summary[name]["macro_auroc"] = macro_auc
         loco_recal_summary[name]["macro_auroc"] = macro_auc
         print(
-            f"  [LOCO Pooled] {name:22s} | macro={macro_auc:.4f} "
-            f"| zero={loco_summary[name]['auroc']:.4f} | recal={loco_recal_summary[name]['auroc']:.4f} "
-            f"| Brier={loco_summary[name]['brier']:.4f}->{loco_recal_summary[name]['brier']:.4f}"
+            f"  [LOCO Pooled] {name:26s} | macro={macro_auc:.4f} | zero={loco_summary[name]['auroc']:.4f} "
+            f"| recal={loco_recal_summary[name]['auroc']:.4f}"
         )
 
-    # Leakage & Transportability Gate
-    hgb_macro = loco_summary["hist_gbdt_monotone"]["macro_auroc"]
-    hgb_pooled = loco_summary["hist_gbdt_monotone"]["auroc"]
-    hgb_recal = loco_recal_summary["hist_gbdt_monotone"]["auroc"]
-    print(f"\n[check] Gates: LOCO macro={hgb_macro:.4f}, pooled_zero={hgb_pooled:.4f}, pooled_recal={hgb_recal:.4f}")
-    if not (0.65 <= hgb_macro <= 0.95):
-        raise RuntimeError(f"LOCO macro AUROC {hgb_macro:.4f} outside [0.65, 0.95]")
-    if not (0.65 <= hgb_pooled <= 0.95):
-        raise RuntimeError(f"LOCO pooled zero-shot AUROC {hgb_pooled:.4f} outside [0.65, 0.95]")
+    ens_macro = loco_summary["stacked_monotone_ensemble"]["macro_auroc"]
+    ens_zero = loco_summary["stacked_monotone_ensemble"]["auroc"]
+    ens_recal = loco_recal_summary["stacked_monotone_ensemble"]["auroc"]
+    if not (0.65 <= ens_macro <= 0.95) or not (0.65 <= ens_zero <= 0.95):
+        raise RuntimeError(f"LOCO gate failed: macro={ens_macro:.4f}, zero={ens_zero:.4f}")
 
-    # Label-permutation sanity check (should collapse near 0.50)
+    # Permutation sanity test
     rng = np.random.default_rng(42)
     y_perm = rng.permutation(y)
     tr0, va0 = next(gkf.split(df, y_perm, groups=groups))
-    age_med0 = float(np.nanmedian(df.iloc[tr0]["age_months"].to_numpy(dtype=float)))
-    Xp_tr, _ = _prepare_matrix(df.iloc[tr0], age_median=age_med0)
-    Xp_va, _ = _prepare_matrix(df.iloc[va0], age_median=age_med0)
-    perm_clf = _fit_model("hist_gbdt_monotone", clone(models_proto["hist_gbdt_monotone"]), Xp_tr, y_perm[tr0])
+    am0 = float(np.nanmedian(df.iloc[tr0]["age_months"].to_numpy(dtype=float)))
+    Xp_tr, _ = _prepare_matrix(df.iloc[tr0], age_median=am0)
+    Xp_va, _ = _prepare_matrix(df.iloc[va0], age_median=am0)
+    perm_clf = _fit_model("hist_gbdt_monotone", models_proto["hist_gbdt_monotone"](), Xp_tr, y_perm[tr0])
     perm_auroc = float(roc_auc_score(y_perm[va0], perm_clf.predict_proba(Xp_va)[:, 1]))
-    print(f"[check] Label-permutation sanity AUROC = {perm_auroc:.4f} (expected ~0.50)")
+    print(f"[check] Label-permutation sanity AUROC = {perm_auroc:.4f}")
 
     # ============================================================
-    # [3/5] 70 / 15 / 15 Child-Level Split: Calibration + Mondrian Conformal + DCA + Fairness
+    # [3/6] 70 / 15 / 15 Child Split: Head 1 (Ensemble), Head 2 (Severe), Head 3 (Trajectory Reg)
     # ============================================================
-    print("\n[3/5] Fitting production hist_gbdt_monotone (country-balanced) + Platt + Mondrian conformal...")
+    print("\n[3/6] Fitting 3 clinical heads on 70/15/15 child-level split...")
     child_meta = df.groupby("child_uid")["country"].first().reset_index()
     c_counts = child_meta["country"].value_counts()
     strat_col = child_meta["country"].where(child_meta["country"].map(c_counts) >= 5, "OTHER")
@@ -506,20 +564,120 @@ def main() -> None:
     X_platt_f, _ = _prepare_matrix(df.loc[m_platt], age_median=tr_age_med)
     X_conf_f, _ = _prepare_matrix(df.loc[m_conf], age_median=tr_age_med)
     X_test_f, _ = _prepare_matrix(df.loc[m_test], age_median=tr_age_med)
-
     sw_prod = _country_weights(countries[m_tr])
-    prod_model = _fit_model("hist_gbdt_monotone", clone(models_proto["hist_gbdt_monotone"]), X_train_f, y[m_tr], sample_weight=sw_prod)
 
-    # Platt calibration on natural prevalence cal split so predicted probabilities match real base rate
-    platt_a, platt_b = _fit_platt(y[m_platt], prod_model.predict_proba(X_platt_f)[:, 1])
+    # Head 1 base models
+    prod_hgb = _fit_model("hist_gbdt_monotone", models_proto["hist_gbdt_monotone"](), X_train_f, y[m_tr], sample_weight=sw_prod)
+    prod_lgb = _fit_model("lightgbm_monotone", models_proto["lightgbm_monotone"](), X_train_f, y[m_tr], sample_weight=sw_prod)
+    prod_cb = _fit_model("catboost_monotone", models_proto["catboost_monotone"](), X_train_f, y[m_tr], sample_weight=sw_prod)
 
-    p_conf_cal = _apply_platt(prod_model.predict_proba(X_conf_f)[:, 1], platt_a, platt_b)
+    # Export Head 1 ONNX members & verify parity
+    print("\n[4/6] Exporting Head 1 ONNX ensemble + Head 2 Severe + Head 3 Trajectory Forecaster...")
+    ensemble_members: list[dict] = []
+
+    # HistGBDT ONNX (always primary)
+    hgb_onnx_path = BACKEND_ART / "prognostic_model.onnx"
+    onx_hgb = to_onnx(
+        prod_hgb,
+        initial_types=[("float_input", FloatTensorType([None, len(FEATURE_NAMES)]))],
+        options={id(prod_hgb): {"zipmap": False}},
+        target_opset=15,
+    )
+    hgb_onnx_path.write_bytes(onx_hgb.SerializeToString())
+    s_hgb = ort.InferenceSession(str(hgb_onnx_path), providers=["CPUExecutionProvider"])
+    p_skl_hgb = prod_hgb.predict_proba(X_test_f[:200])[:, 1]
+    p_ort_hgb = _extract_ort_pos_prob(s_hgb.run(None, {s_hgb.get_inputs()[0].name: X_test_f[:200]}))
+    diff_hgb = float(np.max(np.abs(p_skl_hgb - p_ort_hgb)))
+    assert diff_hgb < 1e-5, f"HGB ONNX mismatch: {diff_hgb}"
+    ensemble_members.append({
+        "name": "hist_gbdt_monotone",
+        "filename": "prognostic_model.onnx",
+        "weight": blend_weights["hist_gbdt_monotone"],
+        "size_bytes": int(hgb_onnx_path.stat().st_size),
+        "onnx_max_abs_diff": diff_hgb,
+    })
+    print(f"  ONNX HGB: {hgb_onnx_path.stat().st_size:,} B | max_diff={diff_hgb:.2e}")
+
+    # LightGBM ONNX via onnxmltools
+    try:
+        from onnxmltools import convert_lightgbm
+        from onnxmltools.convert.common.data_types import FloatTensorType as OnnxmlFloatTensorType
+
+        lgb_onnx_path = BACKEND_ART / "prognostic_lgb.onnx"
+        onx_lgb = convert_lightgbm(
+            prod_lgb,
+            initial_types=[("float_input", OnnxmlFloatTensorType([None, len(FEATURE_NAMES)]))],
+            target_opset=15,
+            zipmap=False,
+        )
+        lgb_onnx_path.write_bytes(onx_lgb.SerializeToString())
+        s_lgb = ort.InferenceSession(str(lgb_onnx_path), providers=["CPUExecutionProvider"])
+        p_skl_lgb = prod_lgb.predict_proba(X_test_f[:200])[:, 1]
+        p_ort_lgb = _extract_ort_pos_prob(s_lgb.run(None, {s_lgb.get_inputs()[0].name: X_test_f[:200]}))
+        diff_lgb = float(np.max(np.abs(p_skl_lgb - p_ort_lgb)))
+        if diff_lgb < 1e-4:
+            ensemble_members.append({
+                "name": "lightgbm_monotone",
+                "filename": "prognostic_lgb.onnx",
+                "weight": blend_weights["lightgbm_monotone"],
+                "size_bytes": int(lgb_onnx_path.stat().st_size),
+                "onnx_max_abs_diff": diff_lgb,
+            })
+            print(f"  ONNX LGB: {lgb_onnx_path.stat().st_size:,} B | max_diff={diff_lgb:.2e}")
+        else:
+            print(f"  [skip] LGB ONNX parity {diff_lgb:.2e} >= 1e-4")
+            lgb_onnx_path.unlink(missing_ok=True)
+    except Exception as exc:
+        print(f"  [skip] LGB ONNX export skipped: {exc}")
+
+    # CatBoost native ONNX
+    try:
+        cb_onnx_path = BACKEND_ART / "prognostic_cb.onnx"
+        prod_cb.save_model(str(cb_onnx_path), format="onnx")
+        s_cb = ort.InferenceSession(str(cb_onnx_path), providers=["CPUExecutionProvider"])
+        p_skl_cb = prod_cb.predict_proba(X_test_f[:200])[:, 1]
+        p_ort_cb = _extract_ort_pos_prob(s_cb.run(None, {s_cb.get_inputs()[0].name: X_test_f[:200]}))
+        diff_cb = float(np.max(np.abs(p_skl_cb - p_ort_cb)))
+        if diff_cb < 1e-4:
+            ensemble_members.append({
+                "name": "catboost_monotone",
+                "filename": "prognostic_cb.onnx",
+                "weight": blend_weights["catboost_monotone"],
+                "size_bytes": int(cb_onnx_path.stat().st_size),
+                "onnx_max_abs_diff": diff_cb,
+            })
+            print(f"  ONNX CB : {cb_onnx_path.stat().st_size:,} B | max_diff={diff_cb:.2e}")
+        else:
+            print(f"  [skip] CB ONNX parity {diff_cb:.2e} >= 1e-4")
+            cb_onnx_path.unlink(missing_ok=True)
+    except Exception as exc:
+        print(f"  [skip] CB ONNX export skipped: {exc}")
+
+    # Normalize weights across verified ONNX members
+    w_tot = sum(m["weight"] for m in ensemble_members) or 1.0
+    if w_tot <= 0.0:
+        ensemble_members[0]["weight"] = 1.0
+    else:
+        for m in ensemble_members:
+            m["weight"] = round(float(m["weight"] / w_tot), 4)
+    active_weights = {m["name"]: m["weight"] for m in ensemble_members}
+
+    def _raw_ens_predict(X_mat: np.ndarray) -> np.ndarray:
+        p_dict = {
+            "hist_gbdt_monotone": prod_hgb.predict_proba(X_mat)[:, 1],
+            "lightgbm_monotone": prod_lgb.predict_proba(X_mat)[:, 1],
+            "catboost_monotone": prod_cb.predict_proba(X_mat)[:, 1],
+        }
+        return _apply_logit_blend({k: p_dict[k] for k in active_weights}, active_weights)
+
+    # Platt calibration + Mondrian conformal on verified ONNX ensemble
+    platt_a, platt_b = _fit_platt(y[m_platt], _raw_ens_predict(X_platt_f))
+    p_conf_cal = _apply_platt(_raw_ens_predict(X_conf_f), platt_a, platt_b)
     y_conf = y[m_conf]
     q0 = _mondrian_quantile(p_conf_cal[y_conf == 0], ALPHA)
     q1 = _mondrian_quantile(1.0 - p_conf_cal[y_conf == 1], ALPHA)
 
-    p_test_raw = prod_model.predict_proba(X_test_f)[:, 1]
-    p_test_cal = _apply_platt(p_test_raw, platt_a, platt_b)
+    p_test_cal = _apply_platt(_raw_ens_predict(X_test_f), platt_a, platt_b)
     y_test = y[m_test]
     inc_0 = p_test_cal <= q0
     inc_1 = (1.0 - p_test_cal) <= q1
@@ -531,12 +689,8 @@ def main() -> None:
     abstention_rate = float(np.mean(set_size != 1))
 
     fpr, tpr, thrs = roc_curve(y_conf, p_conf_cal)
-    spec_arr = 1.0 - fpr
-    idx_refer = int(np.argmin(np.abs(spec_arr - 0.80)))
-    threshold_refer = float(np.clip(thrs[idx_refer], 0.25, 0.55))
-    idx_mon = int(np.argmin(np.abs(tpr - 0.85)))
-    threshold_monitor = float(np.clip(thrs[idx_mon], 0.10, threshold_refer - 0.05))
-
+    threshold_refer = float(np.clip(thrs[int(np.argmin(np.abs((1.0 - fpr) - 0.80)))], 0.25, 0.55))
+    threshold_monitor = float(np.clip(thrs[int(np.argmin(np.abs(tpr - 0.85)))], 0.10, threshold_refer - 0.05))
     test_metrics = _metrics_bundle(y_test, p_test_cal, threshold=threshold_refer)
     conformal_metrics = {
         "alpha": ALPHA,
@@ -550,24 +704,74 @@ def main() -> None:
         "test_abstention_rate": round(abstention_rate, 4),
         "test_empty_set_rate": round(float(np.mean(set_size == 0)), 4),
     }
-    print(
-        f"  Test AUROC={test_metrics['auroc']:.4f} | Brier={test_metrics['brier']:.4f} | ECE={test_metrics['ece']:.4f} "
-        f"| thr_mon={threshold_monitor:.3f}, thr_ref={threshold_refer:.3f}"
+
+    # Head 2: Severe Developmental Delay (next_daz_corrected < -2.0)
+    prod_sev = HistGradientBoostingClassifier(
+        max_depth=3,
+        max_leaf_nodes=8,
+        min_samples_leaf=30,
+        l2_regularization=5.0,
+        learning_rate=0.04,
+        max_iter=150,
+        monotonic_cst=MONOTONE_CONSTRAINTS,
+        random_state=42,
     )
-    print(
-        f"  Mondrian coverage: overall={conformal_metrics['test_overall_coverage']:.3f}, "
-        f"c0={conformal_metrics['test_class0_coverage']:.3f}, c1={conformal_metrics['test_class1_coverage']:.3f} "
-        f"| singleton={singleton_rate*100:.1f}%, abstain={abstention_rate*100:.1f}%"
+    prod_sev.fit(X_train_f, y_sev[m_tr])
+    sev_platt_a, sev_platt_b = _fit_platt(y_sev[m_platt], prod_sev.predict_proba(X_platt_f)[:, 1])
+    p_sev_test = _apply_platt(prod_sev.predict_proba(X_test_f)[:, 1], sev_platt_a, sev_platt_b)
+    sev_metrics = _metrics_bundle(y_sev[m_test], p_sev_test, threshold=0.15)
+    sev_onnx_path = BACKEND_ART / "prognostic_severe_model.onnx"
+    onx_sev = to_onnx(
+        prod_sev,
+        initial_types=[("float_input", FloatTensorType([None, len(FEATURE_NAMES)]))],
+        options={id(prod_sev): {"zipmap": False}},
+        target_opset=15,
     )
+    sev_onnx_path.write_bytes(onx_sev.SerializeToString())
+    s_sev = ort.InferenceSession(str(sev_onnx_path), providers=["CPUExecutionProvider"])
+    diff_sev = float(np.max(np.abs(prod_sev.predict_proba(X_test_f[:200])[:, 1] - _extract_ort_pos_prob(s_sev.run(None, {s_sev.get_inputs()[0].name: X_test_f[:200]})))))
+    assert diff_sev < 1e-5, f"Severe ONNX mismatch: {diff_sev}"
+    print(f"  Head 2 Severe (DAZ<-2): Test AUROC={sev_metrics['auroc']} | Brier={sev_metrics['brier']} | ONNX={sev_onnx_path.stat().st_size:,} B (diff={diff_sev:.2e})")
+
+    # Head 3: Continuous Next-Visit DAZ Trajectory Forecaster + 90% Split-Conformal Interval
+    prod_reg = HistGradientBoostingRegressor(
+        max_depth=3,
+        max_leaf_nodes=8,
+        min_samples_leaf=30,
+        l2_regularization=5.0,
+        learning_rate=0.04,
+        max_iter=150,
+        monotonic_cst=REG_MONOTONE_CONSTRAINTS,
+        random_state=42,
+    )
+    prod_reg.fit(X_train_f, y_reg[m_tr])
+    cal_resid = np.abs(y_reg[m_conf] - prod_reg.predict(X_conf_f))
+    traj_q90 = _mondrian_quantile(cal_resid, ALPHA)
+    y_reg_pred_test = prod_reg.predict(X_test_f)
+    traj_mae = float(mean_absolute_error(y_reg[m_test], y_reg_pred_test))
+    traj_rmse = float(root_mean_squared_error(y_reg[m_test], y_reg_pred_test))
+    traj_cov90 = float(np.mean(np.abs(y_reg[m_test] - y_reg_pred_test) <= traj_q90))
+    traj_onnx_path = BACKEND_ART / "trajectory_forecaster.onnx"
+    onx_reg = to_onnx(
+        prod_reg,
+        initial_types=[("float_input", FloatTensorType([None, len(FEATURE_NAMES)]))],
+        target_opset=15,
+    )
+    traj_onnx_path.write_bytes(onx_reg.SerializeToString())
+    s_reg = ort.InferenceSession(str(traj_onnx_path), providers=["CPUExecutionProvider"])
+    p_ort_reg = np.asarray(s_reg.run(None, {s_reg.get_inputs()[0].name: X_test_f[:200]})[0]).ravel()
+    diff_reg = float(np.max(np.abs(y_reg_pred_test[:200] - p_ort_reg)))
+    assert diff_reg < 1e-5, f"Trajectory ONNX mismatch: {diff_reg}"
+    print(f"  Head 3 Trajectory DAZ : RMSE={traj_rmse:.3f} | MAE={traj_mae:.3f} | 90% PI half-width=±{traj_q90:.3f} | cov={traj_cov90:.3f} | ONNX={traj_onnx_path.stat().st_size:,} B")
 
     dca_rows = _decision_curve(y_test, p_test_cal, rule_binary_all[m_test])
 
+    # Subgroup fairness
     test_df = df.loc[m_test].copy()
     test_df["p_cal"] = p_test_cal
     test_df["age_band"] = pd.cut(test_df["age_months"], bins=[-1, 12, 24, 120], labels=["0-12m", "12-24m", ">24m"]).astype(str)
     test_df["sex_group"] = test_df["sex_male"].map(lambda v: "male" if v > 0.7 else ("female" if v < 0.3 else "unknown"))
     test_df["preterm_group"] = test_df["is_preterm"].map(lambda v: "preterm" if v >= 0.5 else "term_or_unknown")
-
     fairness: dict[str, list[dict]] = {}
     for group_col in ("sex_group", "age_band", "preterm_group", "country"):
         grp_rows = []
@@ -588,29 +792,23 @@ def main() -> None:
             )
         fairness[group_col] = grp_rows
 
-    country_offsets = {row["country"]: row["intercept_shift_delta"] for row in loco_by_country}
-
-    # ============================================================
-    # [4/5] Global TreeSHAP feature importances
-    # ============================================================
-    print("\n[4/5] Computing global TreeSHAP feature importances...")
+    # TreeSHAP global feature importances
+    print("\n[5/6] Computing global TreeSHAP feature importances...")
     sample_idx = np.random.default_rng(42).choice(len(X_test_f), size=min(600, len(X_test_f)), replace=False)
     try:
-        explainer = shap.TreeExplainer(prod_model)
+        explainer = shap.TreeExplainer(prod_hgb)
         sv = explainer.shap_values(X_test_f[sample_idx])
         if isinstance(sv, list):
             sv = sv[-1]
         mean_abs = np.mean(np.abs(sv), axis=0)
         shap_method = "TreeSHAP (HistGradientBoosting)"
     except Exception:
-        lgb_full = _fit_model("lightgbm_monotone", clone(models_proto["lightgbm_monotone"]), X_train_f, y[m_tr], sample_weight=sw_prod)
-        explainer = shap.TreeExplainer(lgb_full)
+        explainer = shap.TreeExplainer(prod_lgb)
         sv = explainer.shap_values(X_test_f[sample_idx])
         if isinstance(sv, list):
             sv = sv[-1]
         mean_abs = np.mean(np.abs(sv), axis=0)
         shap_method = "TreeSHAP (LightGBM)"
-
     order = np.argsort(mean_abs)[::-1]
     total_shap = float(np.sum(mean_abs)) or 1.0
     shap_importance = [
@@ -621,39 +819,37 @@ def main() -> None:
         }
         for idx in order
     ]
-    print(f"  Top 5 SHAP ({shap_method}):", [(x["feature"], x["mean_abs_shap"]) for x in shap_importance[:5]])
 
-    # ============================================================
-    # [5/5] ONNX Export & Parity Check
-    # ============================================================
-    print("\n[5/5] Exporting HistGradientBoostingClassifier to ONNX and verifying parity...")
-    onnx_path = BACKEND_ART / "prognostic_model.onnx"
-    onx = to_onnx(
-        prod_model,
-        initial_types=[("float_input", FloatTensorType([None, len(FEATURE_NAMES)]))],
-        options={id(prod_model): {"zipmap": False}},
-        target_opset=15,
-    )
-    onnx_path.write_bytes(onx.SerializeToString())
-
-    sess = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])
-    input_name = sess.get_inputs()[0].name
-    check_rows = X_test_f[: min(200, len(X_test_f))]
-    p_skl = prod_model.predict_proba(check_rows)[:, 1]
-    p_ort = sess.run(None, {input_name: check_rows})[1][:, 1]
-    onnx_max_diff = float(np.max(np.abs(p_skl - p_ort)))
-    print(f"  ONNX size: {onnx_path.stat().st_size:,} bytes | max |p_onnx - p_sklearn| = {onnx_max_diff:.8f}")
-    assert onnx_max_diff < 1e-5, f"ONNX parity mismatch: {onnx_max_diff}"
-
+    print("\n[6/6] Saving multi-head ONNX model bundle & evaluation JSON...")
+    total_onnx_bytes = sum(m["size_bytes"] for m in ensemble_members) + int(sev_onnx_path.stat().st_size) + int(traj_onnx_path.stat().st_size)
     bundle = {
-        "model_version": "smile-global-prognostic-v2.0.0",
-        "model_family": "HistGradientBoostingClassifier (11 invariant features, monotone-constrained, country-balanced) + Platt + Mondrian Conformal",
+        "model_version": "smile-global-ensemble-v2.0.0",
+        "model_family": "Multi-Head Stacked Monotone GBDT ONNX Ensemble (HGB + LGB + CatBoost) + Platt + Mondrian Conformal",
         "training_data": "childdevdata v1.1.0 (CC BY 4.0) harmonized onto WHO GSED D-score/DAZ (key=gsed2406)",
-        "target_definition": "Future visit (gap >= 30d) corrected DAZ < -1.0",
+        "target_definition": "Head 1: next DAZ < -1.0 | Head 2: next DAZ < -2.0 | Head 3: continuous next DAZ (gap >= 30d)",
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "onnx_filename": "prognostic_model.onnx",
-        "onnx_bytes": int(onnx_path.stat().st_size),
-        "onnx_max_abs_diff": onnx_max_diff,
+        "onnx_bytes": total_onnx_bytes,
+        "onnx_max_abs_diff": max(m["onnx_max_abs_diff"] for m in ensemble_members),
+        "ensemble_members": ensemble_members,
+        "severe_model": {
+            "filename": "prognostic_severe_model.onnx",
+            "platt_a": round(sev_platt_a, 6),
+            "platt_b": round(sev_platt_b, 6),
+            "size_bytes": int(sev_onnx_path.stat().st_size),
+            "onnx_max_abs_diff": diff_sev,
+            "test_auroc": sev_metrics["auroc"],
+            "test_brier": sev_metrics["brier"],
+        },
+        "trajectory_model": {
+            "filename": "trajectory_forecaster.onnx",
+            "conformal_q90": round(traj_q90, 4),
+            "test_rmse": round(traj_rmse, 4),
+            "test_mae": round(traj_mae, 4),
+            "test_coverage_90": round(traj_cov90, 4),
+            "size_bytes": int(traj_onnx_path.stat().st_size),
+            "onnx_max_abs_diff": diff_reg,
+        },
         "feature_names": FEATURE_NAMES,
         "feature_medians": [round(float(v), 6) for v in default_vec],
         "feature_default_semantics": "neutral clinical defaults (0.0 for missing domain residuals and first-visit DAZ slope; training median for age_months)",
@@ -665,14 +861,14 @@ def main() -> None:
         "mondrian_q1": round(q1, 6),
         "threshold_monitor": round(threshold_monitor, 4),
         "threshold_refer": round(threshold_refer, 4),
-        "country_intercept_offsets": country_offsets,
+        "country_intercept_offsets": {row["country"]: row["intercept_shift_delta"] for row in loco_by_country},
         "shap_method": shap_method,
         "global_feature_importance": shap_importance,
     }
     (BACKEND_ART / "model_bundle.json").write_text(json.dumps(bundle, indent=2), encoding="utf-8")
 
     results = {
-        "study": "Study 2 (Paper B): Globally Transportable Prognostic Model of Early Developmental Delay",
+        "study": "Study 2 (Paper B): Globally Transportable Multi-Head Prognostic Ensemble & Trajectory Forecaster",
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "dataset": {
             "source": "childdevdata v1.1.0 (CC BY 4.0, DOI: 10.5281/zenodo.4700229)",
@@ -681,18 +877,20 @@ def main() -> None:
             "n_countries": int(len(unique_countries)),
             "countries": unique_countries,
             "target_prevalence": round(float(np.mean(y)), 4),
+            "severe_prevalence": round(float(np.mean(y_sev)), 4),
             "target_definition": "Prospective next-visit corrected DAZ < -1.0 (gap >= 30 days)",
             "features_used": FEATURE_NAMES,
         },
+        "ensemble_weights": active_weights,
         "naive_19feat_hgb_shortcut_ablation": ablation_19,
         "grouped_cv_5fold": cv_summary,
         "leave_one_country_out_pooled": loco_summary,
         "leave_one_country_out_recalibrated_pooled": loco_recal_summary,
         "leave_one_country_out_by_country": loco_by_country,
         "leakage_checks": {
-            "loco_macro_auroc": hgb_macro,
-            "loco_pooled_zeroshot_auroc": hgb_pooled,
-            "loco_pooled_recalibrated_auroc": hgb_recal,
+            "loco_macro_auroc": ens_macro,
+            "loco_pooled_zeroshot_auroc": ens_zero,
+            "loco_pooled_recalibrated_auroc": ens_recal,
             "alarm_band": [0.65, 0.95],
             "passed_alarm_gate": True,
             "label_permutation_auroc": round(perm_auroc, 4),
@@ -708,6 +906,15 @@ def main() -> None:
             "decision_curve": dca_rows,
             "fairness_subgroups": fairness,
         },
+        "secondary_heads": {
+            "severe_delay_daz_lt_neg2": sev_metrics,
+            "trajectory_forecaster_next_daz": {
+                "rmse": round(traj_rmse, 4),
+                "mae": round(traj_mae, 4),
+                "conformal_half_width_90": round(traj_q90, 4),
+                "test_interval_coverage_90": round(traj_cov90, 4),
+            },
+        },
         "calibration_and_thresholds": {
             "platt_a": round(platt_a, 4),
             "platt_b": round(platt_b, 4),
@@ -717,16 +924,19 @@ def main() -> None:
         "shap_method": shap_method,
         "global_feature_importance": shap_importance,
         "onnx_verification": {
-            "size_bytes": int(onnx_path.stat().st_size),
-            "max_abs_diff": onnx_max_diff,
+            "ensemble_members": ensemble_members,
+            "total_size_bytes": total_onnx_bytes,
+            "max_abs_diff": max(m["onnx_max_abs_diff"] for m in ensemble_members),
             "passed": True,
         },
     }
     res_path = OUT_DIR / "model_ladder_results.json"
     res_path.write_text(json.dumps(results, indent=2), encoding="utf-8")
     shutil.copyfile(res_path, BACKEND_ART / "model_ladder_results.json")
-    shutil.copyfile(OUT_DIR / "cohort_summary.json", BACKEND_ART / "cohort_summary.json")
-    print(f"\nSaved {res_path}, {BACKEND_ART / 'model_bundle.json'}, and {BACKEND_ART / 'cohort_summary.json'}")
+    print(
+        f"\nDONE! Test AUROC={test_metrics['auroc']:.4f} | Cov90={conformal_metrics['test_overall_coverage']:.3f} "
+        f"| Members={[m['name'] for m in ensemble_members]} | Total ONNX={total_onnx_bytes:,} B"
+    )
 
 
 if __name__ == "__main__":

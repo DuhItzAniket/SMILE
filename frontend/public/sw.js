@@ -1,4 +1,4 @@
-const CACHE_NAME = 'smile-2-shell-v1';
+const CACHE_NAME = 'smile-shell-v2';
 const SHELL_ASSETS = ['/', '/index.html', '/manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {

@@ -211,6 +211,9 @@ def get_child_trajectory(
             "hcz": a.hcz,
             "final_triage": a.final_triage,
             "ml_probability": a.ml_probability,
+            "ml_severe_probability": a.ml_severe_probability,
+            "predicted_next_daz": a.predicted_next_daz,
+            "predicted_next_daz_ci90": a.predicted_next_daz_ci90 or [],
         }
         for a in assessments
     ]

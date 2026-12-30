@@ -4,7 +4,7 @@ PYTHON ?= python3
 
 setup:
 	pip install --upgrade pip setuptools wheel
-	pip install -r backend/requirements.txt numpy scipy pandas openpyxl pyreadr rdata lightgbm mapie shap onnx skl2onnx
+	pip install -r backend/requirements.txt numpy scipy pandas openpyxl pyreadr rdata lightgbm catboost onnxmltools nbformat mapie shap onnx skl2onnx
 	pip install --no-build-isolation --no-deps -e packages/smile-core
 	cd frontend && npm install
 

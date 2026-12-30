@@ -67,6 +67,9 @@ def _save_assessment(
         model_version=ml.get("model_version"),
         ml_probability=ml.get("calibrated_probability"),
         ml_raw_probability=ml.get("raw_probability"),
+        ml_severe_probability=ml.get("severe_delay_probability"),
+        predicted_next_daz=ml.get("predicted_next_daz"),
+        predicted_next_daz_ci90=ml.get("predicted_next_daz_ci90") or [],
         conformal_set=ml.get("conformal_set") or [],
         conformal_abstained=bool(ml.get("conformal_abstained", False)),
         explanations=ml.get("explanations") or [],
@@ -110,13 +113,13 @@ def seed_demo_data(db: Session) -> None:
         User(username="parent_demo", full_name="Amina Ochieng (Caregiver)", email="parent@smile-ecd.org", password_hash=demo_pw, role="parent", jurisdiction="KEN", preferred_language="sw"),
         User(username="clinician_demo", full_name="Dr. Mateo Silva (Developmental Pediatrics)", email="clinician@smile-ecd.org", password_hash=demo_pw, role="clinician", jurisdiction="GLOBAL", preferred_language="es"),
         User(username="supervisor_demo", full_name="Dr. Ananya Rao (Programme Supervisor)", email="supervisor@smile-ecd.org", password_hash=demo_pw, role="supervisor", jurisdiction="GLOBAL", preferred_language="en"),
-        User(username="admin", full_name="SMILE 2.0 Administrator", email="admin@smile-ecd.org", password_hash=demo_pw, role="admin", jurisdiction="GLOBAL", preferred_language="en"),
+        User(username="admin", full_name="SMILE Administrator", email="admin@smile-ecd.org", password_hash=demo_pw, role="admin", jurisdiction="GLOBAL", preferred_language="en"),
     ]
     db.add_all(users)
     db.flush()
 
     chw, _parent, clinician, supervisor, admin = users
-    record_audit_event(db, admin, "system.seed_initialized", "system", "smile-2.0", {"users_created": len(users)})
+    record_audit_event(db, admin, "system.seed_initialized", "system", "smile", {"users_created": len(users)})
 
     today = date.today()
     now = datetime.now(timezone.utc)
@@ -294,5 +297,5 @@ def seed_demo_data(db: Session) -> None:
         "parent_concern": "none",
     })
 
-    record_audit_event(db, supervisor, "system.seed_completed", "system", "smile-2.0", {"children": len(children_map)})
+    record_audit_event(db, supervisor, "system.seed_completed", "system", "smile", {"children": len(children_map)})
     db.commit()

@@ -1,4 +1,4 @@
-"""Relational data models for SMILE 2.0 (FHIR-aligned, tiered consent, SHA-256 hash-chained audit)."""
+"""Relational data models for SMILE (FHIR-aligned, tiered consent, token revocation, SHA-256 hash-chained audit)."""
 
 from __future__ import annotations
 
@@ -41,7 +41,23 @@ class User(Base):
     role: Mapped[str] = mapped_column(String(32), nullable=False, default="chw", index=True)
     jurisdiction: Mapped[str] = mapped_column(String(32), nullable=False, default="GLOBAL")
     preferred_language: Mapped[str] = mapped_column(String(12), nullable=False, default="en")
+    failed_login_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    password_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+
+class RevokedToken(Base):
+    """Server-side JTI revocation store for logout and one-time refresh token rotation."""
+
+    __tablename__ = "revoked_tokens"
+
+    jti: Mapped[str] = mapped_column(String(64), primary_key=True)
+    token_type: Mapped[str] = mapped_column(String(16), nullable=False)  # access | refresh
+    user_id: Mapped[str | None] = mapped_column(String(36), index=True, nullable=True)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    reason: Mapped[str] = mapped_column(String(48), nullable=False, default="logout")
 
 
 class Child(Base):
@@ -95,7 +111,7 @@ class Assessment(Base):
     child_id: Mapped[str] = mapped_column(String(36), ForeignKey("children.id"), index=True, nullable=False)
     assessed_by: Mapped[str | None] = mapped_column(String(36), ForeignKey("users.id"), nullable=True)
     assessed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, index=True)
-    channel: Mapped[str] = mapped_column(String(24), default="chw_app")  # chw_app | parent_pwa | clinician_web | offline_sync
+    channel: Mapped[str] = mapped_column(String(24), default="chw_app")
 
     # Age & Anthropometry
     chronological_months: Mapped[float] = mapped_column(Float, nullable=False)
@@ -103,7 +119,7 @@ class Assessment(Base):
     used_corrected_age: Mapped[bool] = mapped_column(Boolean, default=False)
     weight_kg: Mapped[float | None] = mapped_column(Float, nullable=True)
     length_height_cm: Mapped[float | None] = mapped_column(Float, nullable=True)
-    position: Mapped[str | None] = mapped_column(String(4), nullable=True)  # L | H
+    position: Mapped[str | None] = mapped_column(String(4), nullable=True)
     head_circ_cm: Mapped[float | None] = mapped_column(Float, nullable=True)
     muac_cm: Mapped[float | None] = mapped_column(Float, nullable=True)
     hemoglobin_g_dl: Mapped[float | None] = mapped_column(Float, nullable=True)
@@ -129,13 +145,16 @@ class Assessment(Base):
     lost_previously_acquired_skills: Mapped[bool] = mapped_column(Boolean, default=False)
     caregiver_phq2_score: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
-    # Rules, ML & Fusion outputs
+    # Rules, Multi-Head ML & Fusion outputs
     red_flags: Mapped[list] = mapped_column(JSON, default=list)
     rule_triage: Mapped[str] = mapped_column(String(32), nullable=False)
     ai_mode: Mapped[str] = mapped_column(String(16), default="active")
     model_version: Mapped[str | None] = mapped_column(String(64), nullable=True)
     ml_probability: Mapped[float | None] = mapped_column(Float, nullable=True)
     ml_raw_probability: Mapped[float | None] = mapped_column(Float, nullable=True)
+    ml_severe_probability: Mapped[float | None] = mapped_column(Float, nullable=True)
+    predicted_next_daz: Mapped[float | None] = mapped_column(Float, nullable=True)
+    predicted_next_daz_ci90: Mapped[list] = mapped_column(JSON, default=list)
     conformal_set: Mapped[list] = mapped_column(JSON, default=list)
     conformal_abstained: Mapped[bool] = mapped_column(Boolean, default=False)
     explanations: Mapped[list] = mapped_column(JSON, default=list)
@@ -155,16 +174,14 @@ class Referral(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_new_uuid)
     child_id: Mapped[str] = mapped_column(String(36), ForeignKey("children.id"), index=True, nullable=False)
     assessment_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("assessments.id"), nullable=True)
-    urgency: Mapped[str] = mapped_column(String(24), nullable=False, default="priority_30d")  # urgent_48h | priority_30d | routine
+    urgency: Mapped[str] = mapped_column(String(24), nullable=False, default="priority_30d")
     reason: Mapped[str] = mapped_column(Text, nullable=False)
     target_service: Mapped[str] = mapped_column(String(120), nullable=False, default="Developmental Pediatrics / Early Intervention")
-    # Status: created | scheduled | attended | evaluated | support_started | closed | lost_to_followup
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="created", index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, index=True)
     scheduled_for: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     evaluation_completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     support_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    # Clinician ground-truth outcome (becomes future training label!)
     clinician_reference_outcome: Mapped[str | None] = mapped_column(String(64), nullable=True)
     clinician_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow)
