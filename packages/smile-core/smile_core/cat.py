@@ -35,7 +35,8 @@ def select_next_item(
     max_items: int = 12,
 ) -> dict:
     """Select the next most informative GSED item or signal adaptive stopping."""
-    age_years = round(float(age_months) / 12.0, 4)
+    age_clamped = max(0.0, min(72.0, float(age_months)))
+    age_years = round(age_clamped / 12.0, 4)
     meta = get_key_meta(key)
     scale = float(meta["slope"])
     population = str(meta.get("base_population", "preliminary_standards"))
@@ -52,7 +53,7 @@ def select_next_item(
         d_raw = float(np.sum(qp * post))
         sem = math.sqrt(max(float(np.sum(post * (qp - d_raw) ** 2)), 0.0))
         d_est = round(d_raw, 2)
-        daz_est = compute_daz(d_est, age_years, key=key, population=population, dec=3)
+        daz_est = compute_daz(d_est, age_years, key=key, population=None, dec=3)
     else:
         d_est = None
         sem = 5.0

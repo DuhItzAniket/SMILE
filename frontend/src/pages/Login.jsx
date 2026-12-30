@@ -1,21 +1,23 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ShieldCheck, Globe, Stethoscope, HeartHandshake, ClipboardList, BarChart3, ArrowRight } from 'lucide-react';
+import { ShieldCheck, Stethoscope, HeartHandshake, ClipboardList, BarChart3, ArrowRight, Globe } from 'lucide-react';
 import api, { setSessionStorage } from '../utils/api';
 import { useI18n } from '../i18n/I18nContext';
 
 const PERSONA_STYLE = {
-  chw_demo: { icon: ClipboardList, color: 'bg-teal-50 border-teal-200 hover:border-teal-400 text-teal-900' },
-  parent_demo: { icon: HeartHandshake, color: 'bg-sky-50 border-sky-200 hover:border-sky-400 text-sky-900' },
-  clinician_demo: { icon: Stethoscope, color: 'bg-indigo-50 border-indigo-200 hover:border-indigo-400 text-indigo-900' },
-  supervisor_demo: { icon: BarChart3, color: 'bg-amber-50 border-amber-200 hover:border-amber-400 text-amber-900' },
+  chw_demo: { icon: ClipboardList, color: 'bg-sage-50 border-sage-200 hover:border-sage-600 text-sage-800' },
+  parent_demo: { icon: HeartHandshake, color: 'bg-ivory-200 border-walnut-300 hover:border-walnut-600 text-espresso-800' },
+  clinician_demo: { icon: Stethoscope, color: 'bg-cocoa-50 border-cocoa-200 hover:border-cocoa-600 text-cocoa-800' },
+  supervisor_demo: { icon: BarChart3, color: 'bg-ochre-50 border-ochre-200 hover:border-ochre-600 text-ochre-800' },
 };
+
+const DEMO_PASSWORD = 'SmileDemo!2026';
 
 export default function Login() {
   const navigate = useNavigate();
   const { t, lang, setLang, languages } = useI18n();
   const [username, setUsername] = useState('chw_demo');
-  const [password, setPassword] = useState('Smile2Demo!2026');
+  const [password, setPassword] = useState(DEMO_PASSWORD);
   const [demoEnabled, setDemoEnabled] = useState(false);
   const [personas, setPersonas] = useState([]);
   const [error, setError] = useState('');
@@ -23,7 +25,7 @@ export default function Login() {
 
   useEffect(() => {
     api
-      .get('/api/v2/auth/demo-personas')
+      .get('/api/auth/demo-personas')
       .then(({ data }) => {
         setDemoEnabled(Boolean(data.demo_enabled));
         setPersonas(data.personas || []);
@@ -35,14 +37,20 @@ export default function Login() {
   }, []);
 
   const doLogin = async (u, p) => {
+    setUsername(u);
+    setPassword(p);
     setError('');
     setLoading(true);
     try {
-      const { data } = await api.post('/api/v2/auth/login', { username: u, password: p });
+      const { data } = await api.post('/api/auth/login', { username: u, password: p });
       setSessionStorage(data);
       navigate('/');
     } catch (err) {
-      setError(err?.response?.data?.detail || 'Login failed. Check backend server status.');
+      const status = err?.response?.status;
+      setError(
+        err?.response?.data?.detail ||
+          (status ? `Sign in failed (HTTP ${status}).` : 'Sign in failed. Verify that the backend service is reachable.')
+      );
     } finally {
       setLoading(false);
     }
@@ -54,54 +62,76 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-teal-950 via-slate-900 to-slate-950 flex items-center justify-center p-4">
-      <div className="max-w-5xl w-full grid lg:grid-cols-5 bg-white rounded-3xl shadow-2xl overflow-hidden border border-slate-200">
-        {/* Brand Panel */}
-        <div className="lg:col-span-2 bg-gradient-to-br from-teal-700 to-teal-900 text-white p-8 flex flex-col justify-between">
+    <div className="min-h-screen bg-ivory-100 flex items-center justify-center p-4 sm:p-6">
+      <div className="max-w-5xl w-full grid lg:grid-cols-5 bg-ivory-50 rounded-3xl shadow-ivory-lg overflow-hidden border border-walnut-200">
+        {/* Editorial Espresso Brand Panel */}
+        <div className="lg:col-span-2 bg-espresso-800 text-ivory-50 p-8 sm:p-9 flex flex-col justify-between relative">
           <div>
-            <div className="flex items-center justify-between mb-8">
-              <span className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider bg-white/15 px-3 py-1 rounded-full">
-                <Globe className="w-3.5 h-3.5" /> Worldwide · v2.0.0
+            <div className="flex items-center justify-between gap-2 mb-10">
+              <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-ochre-200">
+                <Globe className="w-3.5 h-3.5" /> Global Passport
               </span>
               <select
                 value={lang}
                 onChange={(e) => setLang(e.target.value)}
-                className="bg-white/15 text-white text-xs rounded-lg px-2 py-1 border border-white/25 focus:outline-none"
+                aria-label="Language"
+                className="bg-espresso-900/60 text-ivory-50 text-xs rounded-lg px-2.5 py-1 border border-ivory-50/20 focus:outline-none cursor-pointer"
               >
                 {languages.map((l) => (
-                  <option key={l.code} value={l.code} className="text-slate-900">{l.label}</option>
+                  <option key={l.code} value={l.code} className="text-espresso-900 bg-ivory-50">
+                    {l.label}
+                  </option>
                 ))}
               </select>
             </div>
-            <h1 className="text-3xl font-bold tracking-tight">{t('appName')}</h1>
-            <p className="text-teal-100 mt-2 text-sm leading-relaxed">
-              Smart Monitoring &amp; Intelligent Learning Environment — an open, FHIR R4-native,
-              offline-first child development passport helping every caregiver and frontline worker
-              notice early and act early.
+
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-11 h-11 rounded-2xl bg-ivory-50 text-espresso-900 font-display font-semibold text-2xl flex items-center justify-center shadow-sm">
+                S
+              </div>
+              <h1 className="font-display text-4xl font-semibold tracking-tight text-ivory-50">{t('appName')}</h1>
+            </div>
+
+            <p className="text-ivory-200/90 mt-3 text-sm leading-relaxed">
+              Smart Monitoring &amp; Intelligent Learning Environment — an open-source, FHIR R4-native,
+              offline-first child development &amp; nutrition passport for caregivers and frontline health workers worldwide.
             </p>
-            <div className="mt-8 space-y-3 text-xs text-teal-50/90">
-              <div className="flex items-center gap-2"><ShieldCheck className="w-4 h-4 text-teal-300" /> WHO GSED D-score / DAZ + WHO Growth Standards</div>
-              <div className="flex items-center gap-2"><ShieldCheck className="w-4 h-4 text-teal-300" /> Multi-Head Stacked Monotone ONNX + Conformal Abstention</div>
-              <div className="flex items-center gap-2"><ShieldCheck className="w-4 h-4 text-teal-300" /> Argon2id · JWT Rotation · Lockout · Tiered Consent</div>
-              <div className="flex items-center gap-2"><ShieldCheck className="w-4 h-4 text-teal-300" /> SHA-256 Hash-Chained Audit Ledger · DHIS2 k≥5</div>
+
+            <div className="mt-8 space-y-3 text-xs text-ivory-200/90">
+              <div className="flex items-start gap-2.5">
+                <ShieldCheck className="w-4 h-4 text-ochre-200 shrink-0 mt-0.5" />
+                <span>WHO GSED D-score / DAZ &amp; WHO Child Growth Standards</span>
+              </div>
+              <div className="flex items-start gap-2.5">
+                <ShieldCheck className="w-4 h-4 text-ochre-200 shrink-0 mt-0.5" />
+                <span>65.0M Foundation Teacher + 627 KB Monotone ONNX Edge Ensemble</span>
+              </div>
+              <div className="flex items-start gap-2.5">
+                <ShieldCheck className="w-4 h-4 text-ochre-200 shrink-0 mt-0.5" />
+                <span>Argon2id · Rotating JWT · Lockout · Tiered Verifiable Consent</span>
+              </div>
+              <div className="flex items-start gap-2.5">
+                <ShieldCheck className="w-4 h-4 text-ochre-200 shrink-0 mt-0.5" />
+                <span>SHA-256 Hash-Chained Audit Ledger · DHIS2 k≥5 Suppression</span>
+              </div>
             </div>
           </div>
-          <p className="text-[11px] text-teal-200/80 mt-8 border-t border-white/15 pt-4">
-            Screening is decision support, not a diagnosis. Legacy hackathon metrics are excluded due to verified label leakage.
+
+          <p className="text-[11px] text-ivory-300/80 mt-8 border-t border-ivory-50/15 pt-4 leading-relaxed">
+            {t('clinicalSafetyNotice')} Legacy synthetic hackathon metrics are excluded following forensic leakage audit.
           </p>
         </div>
 
-        {/* Auth Panel */}
-        <div className="lg:col-span-3 p-8 lg:p-10">
-          <h2 className="text-2xl font-bold text-slate-900">{t('loginTitle')}</h2>
-          <p className="text-sm text-slate-500 mt-1">{t('loginSubtitle')}</p>
+        {/* Sign-in Panel */}
+        <div className="lg:col-span-3 p-8 sm:p-10 bg-ivory-50">
+          <div className="label-caps mb-1">Clinical Workspace</div>
+          <h2 className="font-display text-2xl sm:text-3xl font-semibold text-espresso-900">{t('loginTitle')}</h2>
+          <p className="text-sm text-espresso-600 mt-1">{t('loginSubtitle')}</p>
 
           {demoEnabled && personas.length > 0 && (
             <>
-              <div className="mt-6">
-                <div className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">
-                  One-click Demo Personas
-                </div>
+              <div className="mt-7">
+                <div className="label-caps mb-3">Quick-Access Demo Personas</div>
                 <div className="grid sm:grid-cols-2 gap-3">
                   {personas.map((p) => {
                     const style = PERSONA_STYLE[p.username] || PERSONA_STYLE.chw_demo;
@@ -111,13 +141,13 @@ export default function Login() {
                         key={p.username}
                         type="button"
                         disabled={loading}
-                        onClick={() => doLogin(p.username, 'Smile2Demo!2026')}
-                        className={`flex items-start gap-3 p-3.5 rounded-2xl border text-start transition ${style.color}`}
+                        onClick={() => doLogin(p.username, DEMO_PASSWORD)}
+                        className={`flex items-start gap-3 p-3.5 rounded-2xl border text-start transition shadow-ivory ${style.color}`}
                       >
                         <Icon className="w-5 h-5 mt-0.5 shrink-0" />
                         <div className="min-w-0">
                           <div className="font-semibold text-sm">{p.title}</div>
-                          <div className="text-xs opacity-75">{p.subtitle}</div>
+                          <div className="text-xs opacity-80 mt-0.5">{p.subtitle}</div>
                         </div>
                       </button>
                     );
@@ -125,44 +155,57 @@ export default function Login() {
                 </div>
               </div>
 
-              <div className="my-6 flex items-center gap-3 text-xs text-slate-400">
-                <div className="flex-1 h-px bg-slate-200" /> or sign in manually <div className="flex-1 h-px bg-slate-200" />
+              <div className="my-6 flex items-center gap-3 text-[11px] text-espresso-500">
+                <div className="flex-1 h-px bg-walnut-200" />
+                <span>or sign in with credentials</span>
+                <div className="flex-1 h-px bg-walnut-200" />
               </div>
             </>
           )}
 
           <form onSubmit={handleSubmit} className={`space-y-4 ${demoEnabled ? '' : 'mt-6'}`}>
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Username</label>
+              <label htmlFor="login-username" className="block text-xs font-semibold text-espresso-700 mb-1">
+                Username
+              </label>
               <input
+                id="login-username"
                 type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-teal-600 focus:ring-2 focus:ring-teal-100 outline-none"
+                className="input-ivory"
+                autoComplete="username"
                 required
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Password</label>
+              <label htmlFor="login-password" className="block text-xs font-semibold text-espresso-700 mb-1">
+                Password
+              </label>
               <input
+                id="login-password"
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-teal-600 focus:ring-2 focus:ring-teal-100 outline-none"
+                className="input-ivory"
+                autoComplete="current-password"
                 required
               />
             </div>
             {error && (
-              <div className="rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs font-medium text-rose-700">
+              <div className="rounded-xl bg-terracotta-50 border border-terracotta-200 px-3.5 py-2.5 text-xs font-medium text-terracotta-800">
                 {error}
               </div>
             )}
-            <button type="submit" disabled={loading} className="btn-primary w-full">
+            <button type="submit" disabled={loading} className="btn-espresso w-full py-2.5">
               {loading ? 'Signing in…' : 'Sign in'} <ArrowRight className="w-4 h-4" />
             </button>
             {demoEnabled && (
-              <p className="text-[11px] text-slate-400 text-center">
-                Demo password: <code className="bg-slate-100 px-1.5 py-0.5 rounded">Smile2Demo!2026</code>
+              <p className="text-[11px] text-espresso-600 text-center">
+                Demo password:{' '}
+                <code className="font-mono bg-ivory-200 border border-walnut-200 px-1.5 py-0.5 rounded text-espresso-900">
+                  {DEMO_PASSWORD}
+                </code>
               </p>
             )}
           </form>

@@ -1,5 +1,5 @@
 {
-  "study": "Study 1 (Paper A): SMILE 1.0 Synthetic Benchmark Forensic Leakage Audit",
+  "study": "Study 1 (Paper A): Legacy Synthetic Hackathon Benchmark Forensic Leakage Audit",
   "generated_at": "2026-12-30T18:41:43.477604+00:00",
   "dataset_path": "dataset/ECD Data sets.xlsx",
   "claimed_records_in_v1_paper": 2000,
@@ -67,7 +67,7 @@
   },
   "leakage_waterfall": [
     {
-      "stage": "Stage 0: Full v1 features (with formula inputs)",
+      "stage": "Stage 0: Full legacy features (with formula inputs)",
       "description": "Includes num_delays, domain delay flags, autism_risk, adhd_risk, behavior_risk \u2014 reproduces illusory v1 accuracy.",
       "n_features": 46,
       "accuracy_mean": 0.982,
@@ -103,5 +103,5 @@
       "auroc_medium_or_high_vs_low": 0.4776
     }
   ],
-  "conclusion": "SMILE 1.0 headline accuracy (95-99%) is entirely explained by deterministic label leakage from input columns embedded in the target formula. Once formula inputs are removed, discrimination collapses near chance, proving the synthetic dataset contains negligible real clinical signal and must never be used to train or validate clinical models."
+  "conclusion": "Legacy synthetic prototype headline accuracy (95-99%) is entirely explained by deterministic label leakage from input columns embedded in the target formula. Once formula inputs are removed, discrimination collapses near chance, proving the synthetic dataset contains negligible real clinical signal and must never be used to train or validate clinical models."
 }

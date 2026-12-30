@@ -15,7 +15,7 @@ def build_capability_statement() -> dict:
         "status": "active",
         "date": datetime.now(timezone.utc).date().isoformat(),
         "kind": "instance",
-        "software": {"name": "SMILE ECD Platform", "version": "2.0.0"},
+        "software": {"name": "SMILE ECD Platform"},
         "fhirVersion": "4.0.1",
         "format": ["json"],
         "rest": [
@@ -39,6 +39,8 @@ def build_capability_statement() -> dict:
 
 def build_gsed_sf_questionnaire(key: str = "gsed2510") -> dict:
     items = get_instrument_items("gs1", key=key)
+    if not items:
+        raise ValueError(f"Unsupported D-score key: {key!r}")
     q_items = []
     for it in items:
         q_items.append(
@@ -89,19 +91,21 @@ def build_patient_everything_bundle(
             {"url": "http://hl7.org/fhir/StructureDefinition/patient-birthPlace", "valueAddress": {"country": child.country_code, "state": child.region_label or ""}},
         ],
     }
-    entries.append({"fullUrl": f"urn:uuid:{child.id}", "resource": patient})
+    entries.append({"fullUrl": f"Patient/{child.id}", "resource": patient})
 
     if consent is not None:
+        is_active = consent.revoked_at is None and bool(consent.scope_service)
         consent_res = {
             "resourceType": "Consent",
             "id": consent.id,
-            "status": "inactive" if consent.revoked_at else "active",
+            "status": "active" if is_active else "inactive",
             "scope": {"coding": [{"system": "http://terminology.hl7.org/CodeSystem/consentscope", "code": "patient-privacy"}]},
+            "category": [{"coding": [{"system": "http://loinc.org", "code": "59284-0", "display": "Consent Document"}]}],
             "patient": {"reference": f"Patient/{child.id}"},
             "dateTime": consent.updated_at.isoformat() if consent.updated_at else datetime.now(timezone.utc).isoformat(),
             "performer": [{"display": consent.guardian_name}],
             "provision": {
-                "type": "deny" if consent.revoked_at else "permit",
+                "type": "permit" if is_active else "deny",
                 "purpose": [
                     {"system": "https://smile-ecd.org/consent-scope", "code": scope}
                     for scope, granted in [
@@ -115,7 +119,7 @@ def build_patient_everything_bundle(
                 ],
             },
         }
-        entries.append({"fullUrl": f"urn:uuid:{consent.id}", "resource": consent_res})
+        entries.append({"fullUrl": f"Consent/{consent.id}", "resource": consent_res})
 
     for a in assessments:
         eff_dt = a.assessed_at.isoformat() if a.assessed_at else None
@@ -136,7 +140,7 @@ def build_patient_everything_bundle(
             oid = f"{a.id}-{code.lower()}"
             entries.append(
                 {
-                    "fullUrl": f"urn:uuid:{oid}",
+                    "fullUrl": f"Observation/{oid}",
                     "resource": {
                         "resourceType": "Observation",
                         "id": oid,
@@ -149,15 +153,15 @@ def build_patient_everything_bundle(
                 }
             )
 
-        # RiskAssessment
+        # RiskAssessment (FHIR R4 forbids null JSON values)
         ra_id = f"{a.id}-risk"
-        predictions = [
-            {
-                "outcome": {"text": a.final_triage},
-                "probabilityDecimal": float(a.ml_probability) if a.ml_probability is not None else None,
-                "qualitativeRisk": {"text": f"rule={a.rule_triage}; conformal={a.conformal_set}; abstained={a.conformal_abstained}"},
-            }
-        ]
+        primary_pred = {
+            "outcome": {"text": a.final_triage},
+            "qualitativeRisk": {"text": f"rule={a.rule_triage}; conformal={a.conformal_set}; abstained={a.conformal_abstained}"},
+        }
+        if a.ml_probability is not None:
+            primary_pred["probabilityDecimal"] = float(a.ml_probability)
+        predictions = [primary_pred]
         if a.ml_severe_probability is not None:
             predictions.append(
                 {
@@ -170,7 +174,7 @@ def build_patient_everything_bundle(
             notes.append(f"predicted_next_daz={a.predicted_next_daz}; ci90={a.predicted_next_daz_ci90 or []}")
         entries.append(
             {
-                "fullUrl": f"urn:uuid:{ra_id}",
+                "fullUrl": f"RiskAssessment/{ra_id}",
                 "resource": {
                     "resourceType": "RiskAssessment",
                     "id": ra_id,
@@ -188,7 +192,7 @@ def build_patient_everything_bundle(
             cp_id = f"{a.id}-careplan"
             entries.append(
                 {
-                    "fullUrl": f"urn:uuid:{cp_id}",
+                    "fullUrl": f"CarePlan/{cp_id}",
                     "resource": {
                         "resourceType": "CarePlan",
                         "id": cp_id,
@@ -211,17 +215,17 @@ def build_patient_everything_bundle(
                 }
             )
 
-        # Provenance recording exact package & model version
+        # Provenance recording exact package & model identifier
         pv_id = f"{a.id}-provenance"
         entries.append(
             {
-                "fullUrl": f"urn:uuid:{pv_id}",
+                "fullUrl": f"Provenance/{pv_id}",
                 "resource": {
                     "resourceType": "Provenance",
                     "id": pv_id,
                     "target": [{"reference": f"RiskAssessment/{ra_id}"}],
                     "recorded": eff_dt,
-                    "agent": [{"who": {"display": f"smile-core/2.0.0a1; model={a.model_version or 'rules-only'}; key={a.dscore_key}"}}],
+                    "agent": [{"who": {"display": f"smile-core; model={a.model_version or 'rules-only'}; key={a.dscore_key}"}}],
                 },
             }
         )
@@ -229,7 +233,7 @@ def build_patient_everything_bundle(
     for ref in referrals:
         entries.append(
             {
-                "fullUrl": f"urn:uuid:{ref.id}",
+                "fullUrl": f"ServiceRequest/{ref.id}",
                 "resource": {
                     "resourceType": "ServiceRequest",
                     "id": ref.id,
@@ -255,7 +259,8 @@ def build_patient_everything_bundle(
 
 
 def build_dhis2_aggregate_export(children: list[Child], assessments: list[Assessment], referrals: list[Referral], k_min: int = 5) -> dict:
-    """Export DHIS2-compatible dataValueSets with strict k-anonymity (suppress cells < k_min)."""
+    """Export DHIS2-compatible dataValueSets with strict k-anonymity (suppress cells < k_min and complements)."""
+    k_eff = max(5, int(k_min))
     by_country: dict[str, dict] = {}
     child_country = {c.id: c.country_code for c in children}
 
@@ -267,7 +272,7 @@ def build_dhis2_aggregate_export(children: list[Child], assessments: list[Assess
         by_country[c.country_code]["children"] += 1
 
     latest_by_child: dict[str, Assessment] = {}
-    for a in sorted(assessments, key=lambda x: x.assessed_at):
+    for a in sorted(assessments, key=lambda x: x.assessed_at.astimezone(timezone.utc) if x.assessed_at.tzinfo else x.assessed_at.replace(tzinfo=timezone.utc)):
         latest_by_child[a.child_id] = a
 
     for cid, a in latest_by_child.items():
@@ -284,28 +289,48 @@ def build_dhis2_aggregate_export(children: list[Child], assessments: list[Assess
         if r.evaluation_completed_at is not None or r.status in ("evaluated", "support_started", "closed"):
             by_country[cc]["completed_eval"] += 1
 
+    def _safe_cell(val: int, parent_total: int | None = None):
+        if val == 0:
+            return 0
+        if val < k_eff:
+            return f"<{k_eff}_SUPPRESSED"
+        if parent_total is not None and 0 < (parent_total - val) < k_eff:
+            return f"<{k_eff}_SUPPRESSED"
+        return val
+
+    all_des = (
+        "SMILE_CHILDREN_ENROLLED",
+        "SMILE_CHILDREN_SCREENED",
+        "SMILE_ON_TRACK_SDG421",
+        "SMILE_REFERRALS_CREATED",
+        "SMILE_REFERRALS_EVALUATED",
+    )
     period = datetime.now(timezone.utc).strftime("%Y%m")
     data_values = []
     suppressed_countries = []
     for cc, stats in sorted(by_country.items()):
-        if stats["children"] < k_min:
+        if stats["children"] < k_eff:
             suppressed_countries.append(cc)
-            for de in ("SMILE_CHILDREN_ENROLLED", "SMILE_CHILDREN_SCREENED", "SMILE_ON_TRACK_SDG421", "SMILE_REFERRALS_CREATED"):
-                data_values.append({"dataElement": de, "period": period, "orgUnit": cc, "value": f"<{k_min}_SUPPRESSED"})
+            for de in all_des:
+                data_values.append({"dataElement": de, "period": period, "orgUnit": cc, "value": f"<{k_eff}_SUPPRESSED"})
         else:
+            screened_safe = _safe_cell(stats["screened"], stats["children"])
+            on_track_safe = f"<{k_eff}_SUPPRESSED" if isinstance(screened_safe, str) else _safe_cell(stats["on_track"], stats["screened"])
+            refs_safe = _safe_cell(stats["referrals"])
+            eval_safe = f"<{k_eff}_SUPPRESSED" if isinstance(refs_safe, str) else _safe_cell(stats["completed_eval"], stats["referrals"])
             for de, val in [
                 ("SMILE_CHILDREN_ENROLLED", stats["children"]),
-                ("SMILE_CHILDREN_SCREENED", stats["screened"]),
-                ("SMILE_ON_TRACK_SDG421", stats["on_track"] if stats["on_track"] >= k_min or stats["on_track"] == 0 else f"<{k_min}_SUPPRESSED"),
-                ("SMILE_REFERRALS_CREATED", stats["referrals"] if stats["referrals"] >= k_min or stats["referrals"] == 0 else f"<{k_min}_SUPPRESSED"),
-                ("SMILE_REFERRALS_EVALUATED", stats["completed_eval"] if stats["completed_eval"] >= k_min or stats["completed_eval"] == 0 else f"<{k_min}_SUPPRESSED"),
+                ("SMILE_CHILDREN_SCREENED", screened_safe),
+                ("SMILE_ON_TRACK_SDG421", on_track_safe),
+                ("SMILE_REFERRALS_CREATED", refs_safe),
+                ("SMILE_REFERRALS_EVALUATED", eval_safe),
             ]:
                 data_values.append({"dataElement": de, "period": period, "orgUnit": cc, "value": val})
 
     return {
         "dataSet": "SMILE_ECD_MONTHLY",
         "period": period,
-        "privacy_guarantee": f"k-anonymity small-cell suppression enforced (k >= {k_min}); zero PII exported",
+        "privacy_guarantee": f"k-anonymity primary and complementary small-cell suppression enforced (k >= {k_eff}); zero PII exported",
         "suppressed_small_org_units": suppressed_countries,
         "dataValues": data_values,
     }

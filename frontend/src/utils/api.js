@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { clearOfflineStore } from '../offline/outbox';
 
 export const TOKEN_KEYS = {
   access: 'smile_access_token',
@@ -27,17 +28,21 @@ export async function logoutSession() {
   const refreshToken = localStorage.getItem(TOKEN_KEYS.refresh);
   const accessToken = localStorage.getItem(TOKEN_KEYS.access);
   try {
-    if (accessToken) {
+    if (accessToken || refreshToken) {
       await axios.post(
-        '/api/v2/auth/logout',
+        '/api/auth/logout',
         { refresh_token: refreshToken || null },
-        { headers: { Authorization: `Bearer ${accessToken}` }, timeout: 5000 }
+        {
+          headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+          timeout: 5000,
+        }
       );
     }
   } catch {
-    // Proceed to clear local session even if offline or token expired
+    // Proceed to clear local state even if offline
   } finally {
     clearSessionStorage();
+    await clearOfflineStore();
   }
 }
 
@@ -56,16 +61,30 @@ api.interceptors.response.use(
   async (err) => {
     const original = err?.config;
     const status = err?.response?.status;
-    const isAuthRoute = original?.url?.includes('/api/v2/auth/login') || original?.url?.includes('/api/v2/auth/refresh');
+    const url = original?.url || '';
+    const isAuthRoute =
+      url.includes('/api/auth/login') ||
+      url.includes('/api/auth/refresh') ||
+      url.includes('/api/auth/register') ||
+      url.includes('/api/auth/change-password');
 
     if (status === 401 && original && !original._retry && !isAuthRoute) {
+      // Avoid redundant rotation when another parallel request already refreshed localStorage
+      const sentToken = String(original.headers?.Authorization || '').replace(/^Bearer\s+/i, '');
+      const currentStored = localStorage.getItem(TOKEN_KEYS.access);
+      if (currentStored && sentToken && currentStored !== sentToken) {
+        original._retry = true;
+        original.headers.Authorization = `Bearer ${currentStored}`;
+        return api(original);
+      }
+
       const refreshToken = localStorage.getItem(TOKEN_KEYS.refresh);
       if (refreshToken) {
         original._retry = true;
         try {
           if (!refreshPromise) {
             refreshPromise = axios
-              .post('/api/v2/auth/refresh', { refresh_token: refreshToken }, { timeout: 10000 })
+              .post('/api/auth/refresh', { refresh_token: refreshToken }, { timeout: 10000 })
               .then((r) => {
                 setSessionStorage(r.data);
                 return r.data.access_token;

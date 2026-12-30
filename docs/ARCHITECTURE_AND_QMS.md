@@ -7,10 +7,10 @@
 
 ## 2. Privacy & Children's Data Controls (GDPR Art. 8/9 · COPPA · India DPDP Act 2023 §9)
 - **Tiered, revocable parental consent** stored per child (`scope_service`, `scope_ai_triage`, `scope_video_keypoints`, `scope_research_export`, `scope_data_sharing`).
-- **Hard API enforcement:** `/api/v2/assessments/video-keypoints/evaluate` returns HTTP `403 Forbidden` unless `scope_video_keypoints` is actively granted. Setting `scope_ai_triage = false` disables ONNX scoring while keeping deterministic clinical rules available.
+- **Hard API enforcement:** `/api/assessments/video-keypoints/evaluate` returns HTTP `403 Forbidden` unless `scope_video_keypoints` is actively granted. Setting `scope_ai_triage = false` disables ONNX scoring while keeping deterministic clinical rules available.
 - **Zero raw child video stored or uploaded:** only client-extracted 2D pose keypoint JSON enters the API for `[EXPERIMENTAL — requires CHW confirmation]` kinematic QC.
 - **No Aadhaar / national ID numbers** stored in the core schema.
-- **Tamper-evident audit chain:** every mutation (including failed logins, lockouts, token refreshes, logouts, and password changes) appends an `AuditEvent` whose SHA-256 digest chains `prev_hash | event_uuid | actor | action | entity | payload`. Verifiable live at `GET /api/v2/audit/verify`.
+- **Tamper-evident audit chain:** every mutation (including failed logins, lockouts, token refreshes, logouts, and password changes) appends an `AuditEvent` whose SHA-256 digest chains `prev_hash | event_uuid | actor | action | entity | payload`. Verifiable live at `GET /api/audit/verify`.
 
 ## 3. Initial ISO 14971-Style Hazard Analysis
 | Hazard | Severity | Mitigation Implemented |
@@ -19,7 +19,7 @@
 | Overconfident ML prediction under cross-country shift | High | Protocol-shortcut removal, country-balanced training weights, Platt calibration, and Mondrian conformal abstention (`needs_specialist_review`). |
 | Unconsented child video/pose processing | Very High | On-device keypoints only (zero raw video) + backend HTTP 403 gate on `scope_video_keypoints`. |
 | LLM hallucination during acute illness | Very High | Pre-generation deterministic IMCI/regression/crisis danger-sign interceptor runs before TF-IDF retrieval; zero free-form diagnosis generation. |
-| Duplicate or lost offline records | Medium | IndexedDB outbox queue + unique `client_uuid` idempotent ingestion on `POST /api/v2/sync/batch`. |
+| Duplicate or lost offline records | Medium | IndexedDB outbox queue + unique `client_uuid` idempotent ingestion on `POST /api/sync/batch`. |
 | Small-group re-identification in analytics | High | DHIS2 aggregate export enforces `k >= 5` suppression (`<5_SUPPRESSED`). |
 | Unauthorized modification of clinical outcome labels | High | `clinician_reference_outcome` restricted to `clinician` / `supervisor` / `admin` roles; logged in SHA-256 audit chain. |
 | Regulatory classification creep (EU MDR Rule 11 / FDA / CDSCO) | High | `SMILE_AI_MODE=shadow` flag allows running deterministic rules-only while logging ML outputs for prospective evaluation prior to SaMD clearance. |

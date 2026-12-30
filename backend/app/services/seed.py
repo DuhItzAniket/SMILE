@@ -107,7 +107,7 @@ def seed_demo_data(db: Session) -> None:
     if db.execute(select(User).limit(1)).scalar_one_or_none() is not None:
         return
 
-    demo_pw = hash_password("Smile2Demo!2026")
+    demo_pw = hash_password("SmileDemo!2026")
     users = [
         User(username="chw_demo", full_name="Priya Nair (Frontline CHW)", email="chw@smile-ecd.org", password_hash=demo_pw, role="chw", jurisdiction="IND", preferred_language="en"),
         User(username="parent_demo", full_name="Amina Ochieng (Caregiver)", email="parent@smile-ecd.org", password_hash=demo_pw, role="parent", jurisdiction="KEN", preferred_language="sw"),
@@ -118,22 +118,22 @@ def seed_demo_data(db: Session) -> None:
     db.add_all(users)
     db.flush()
 
-    chw, _parent, clinician, supervisor, admin = users
+    chw, parent, clinician, supervisor, admin = users
     record_audit_event(db, admin, "system.seed_initialized", "system", "smile", {"users_created": len(users)})
 
     today = date.today()
     now = datetime.now(timezone.utc)
 
-    # 8 multi-country demo children (5 in IND so IND passes k>=5 DHIS2, <5 in BRA/KEN/COL/ZAF so suppression is shown!)
+    # 8 multi-country demo children (5 in IND so IND passes k>=5 DHIS2, <5 in BRA/KEN/COL so suppression is shown!)
     specs = [
-        ("SM2-IND-001", "Aarav K.", "Kavitha K.", today - timedelta(days=550), "male", 40.0, "IND", "Telangana", "te", True, False),
-        ("SM2-IND-002", "Meera S.", "Sunita S.", today - timedelta(days=340), "female", 33.0, "IND", "Karnataka", "hi", True, False),  # 33w preterm!
-        ("SM2-IND-003", "Rohan V.", "Lakshmi V.", today - timedelta(days=680), "male", 39.0, "IND", "Andhra Pradesh", "te", True, False),  # M-CHAT-R high risk
-        ("SM2-IND-004", "Diya M.", "Rekha M.", today - timedelta(days=480), "female", 40.0, "IND", "Tamil Nadu", "en", True, True),  # video consent granted
-        ("SM2-IND-005", "Kabir P.", "Pooja P.", today - timedelta(days=760), "male", 38.0, "IND", "Kerala", "en", True, False),
-        ("SM2-KEN-001", "Zuri O.", "Amina O.", today - timedelta(days=420), "female", 39.0, "KEN", "Kisumu", "sw", True, False),  # longitudinal declining DAZ
-        ("SM2-COL-001", "Sofia G.", "Camila G.", today - timedelta(days=610), "female", 40.0, "COL", "Antioquia", "es", True, False),  # borderline / abstention candidate
-        ("SM2-BRA-001", "Lucas R.", "Mariana R.", today - timedelta(days=300), "male", 36.0, "BRA", "Bahia", "en", True, False),  # preterm thriving
+        ("SMILE-IND-001", "Aarav K.", "Kavitha K.", today - timedelta(days=550), "male", 40.0, "IND", "Telangana", "te", True, False),
+        ("SMILE-IND-002", "Meera S.", "Sunita S.", today - timedelta(days=340), "female", 33.0, "IND", "Karnataka", "hi", True, False),  # 33w preterm!
+        ("SMILE-IND-003", "Rohan V.", "Lakshmi V.", today - timedelta(days=680), "male", 39.0, "IND", "Andhra Pradesh", "te", True, False),  # M-CHAT-R high risk
+        ("SMILE-IND-004", "Diya M.", "Rekha M.", today - timedelta(days=480), "female", 40.0, "IND", "Tamil Nadu", "en", True, True),  # video consent granted
+        ("SMILE-IND-005", "Kabir P.", "Pooja P.", today - timedelta(days=760), "male", 38.0, "IND", "Kerala", "en", True, False),
+        ("SMILE-KEN-001", "Zuri O.", "Amina O.", today - timedelta(days=420), "female", 39.0, "KEN", "Kisumu", "sw", True, False),  # longitudinal declining DAZ
+        ("SMILE-COL-001", "Sofia G.", "Camila G.", today - timedelta(days=610), "female", 40.0, "COL", "Antioquia", "es", True, False),  # borderline / abstention candidate
+        ("SMILE-BRA-001", "Lucas R.", "Mariana R.", today - timedelta(days=300), "male", 36.0, "BRA", "Bahia", "en", True, False),  # preterm thriving
     ]
 
     children_map: dict[str, Child] = {}
@@ -148,7 +148,7 @@ def seed_demo_data(db: Session) -> None:
             country_code=cc,
             region_label=reg,
             preferred_language=lang,
-            registered_by=chw.id,
+            registered_by=parent.id if code == "SMILE-KEN-001" else chw.id,
         )
         db.add(c)
         db.flush()
@@ -169,15 +169,15 @@ def seed_demo_data(db: Session) -> None:
         record_audit_event(db, chw, "child.registered", "child", c.id, {"external_code": code, "country_code": cc})
         children_map[code] = c
 
-    # 1. Thriving Indian toddler (SM2-IND-001, ~18 mo)
-    _save_assessment(db, children_map["SM2-IND-001"], chw, "seed-ind001-v1", {
+    # 1. Thriving Indian toddler (SMILE-IND-001, ~18 mo)
+    _save_assessment(db, children_map["SMILE-IND-001"], chw, "seed-ind001-v1", {
         "assessed_at": (now - timedelta(days=180)).isoformat(),
         "weight_kg": 9.6, "length_height_cm": 76.2, "position": "L", "head_circ_cm": 46.1, "muac_cm": 14.5, "hemoglobin_g_dl": 11.8,
         "item_responses": _gs1_responses_around_tau(53.0, pass_below=True, pass_window=4),
         "parent_concern": "none",
         "notes": "Baseline thriving visit.",
     })
-    _save_assessment(db, children_map["SM2-IND-001"], chw, "seed-ind001-v2", {
+    _save_assessment(db, children_map["SMILE-IND-001"], chw, "seed-ind001-v2", {
         "assessed_at": (now - timedelta(days=5)).isoformat(),
         "weight_kg": 11.0, "length_height_cm": 82.5, "position": "L", "head_circ_cm": 47.4, "muac_cm": 15.0, "hemoglobin_g_dl": 12.1,
         "item_responses": _gs1_responses_around_tau(60.0, pass_below=True, pass_window=4),
@@ -186,8 +186,8 @@ def seed_demo_data(db: Session) -> None:
         "notes": "Consistent progress across all domains.",
     })
 
-    # 2. Preterm 33-week infant (SM2-IND-002, ~11 mo chronological / ~9.5 mo corrected)
-    _save_assessment(db, children_map["SM2-IND-002"], chw, "seed-ind002-v1", {
+    # 2. Preterm 33-week infant (SMILE-IND-002, ~11 mo chronological / ~9.5 mo corrected)
+    _save_assessment(db, children_map["SMILE-IND-002"], chw, "seed-ind002-v1", {
         "assessed_at": (now - timedelta(days=3)).isoformat(),
         "weight_kg": 7.8, "length_height_cm": 69.5, "position": "L", "head_circ_cm": 43.2, "muac_cm": 13.8, "hemoglobin_g_dl": 10.6,
         "item_responses": _gs1_responses_around_tau(43.0, pass_below=True, pass_window=2),
@@ -196,9 +196,9 @@ def seed_demo_data(db: Session) -> None:
         "notes": "Demonstrates 24-month AAP/WHO corrected-age calculation for 33w preterm birth.",
     })
 
-    # 3. M-CHAT-R High-Risk toddler (SM2-IND-003, ~22 mo)
+    # 3. M-CHAT-R High-Risk toddler (SMILE-IND-003, ~22 mo)
     mchat_high = {i: (True if i in (2, 5, 12) else False) if i <= 10 else (False if i in (2, 5, 12) else True) for i in range(1, 21)}
-    a_ind3 = _save_assessment(db, children_map["SM2-IND-003"], chw, "seed-ind003-v1", {
+    a_ind3 = _save_assessment(db, children_map["SMILE-IND-003"], chw, "seed-ind003-v1", {
         "assessed_at": (now - timedelta(days=20)).isoformat(),
         "weight_kg": 11.4, "length_height_cm": 85.0, "position": "L", "head_circ_cm": 47.8, "muac_cm": 14.8,
         "item_responses": _gs1_responses_around_tau(62.0, pass_below=False),
@@ -207,7 +207,7 @@ def seed_demo_data(db: Session) -> None:
         "notes": "Caregiver noted reduced response to name and limited pointing.",
     })
     ref_ind3 = Referral(
-        child_id=children_map["SM2-IND-003"].id,
+        child_id=children_map["SMILE-IND-003"].id,
         assessment_id=a_ind3.id,
         urgency="priority_30d",
         reason="M-CHAT-R score >= 8 (high-risk red flag) and low social-communication milestones.",
@@ -220,16 +220,16 @@ def seed_demo_data(db: Session) -> None:
     db.flush()
     record_audit_event(db, chw, "referral.created", "referral", ref_ind3.id, {"urgency": ref_ind3.urgency})
 
-    # 4. Thriving child with video keypoint consent (SM2-IND-004, ~16 mo)
-    _save_assessment(db, children_map["SM2-IND-004"], chw, "seed-ind004-v1", {
+    # 4. Thriving child with video keypoint consent (SMILE-IND-004, ~16 mo)
+    _save_assessment(db, children_map["SMILE-IND-004"], chw, "seed-ind004-v1", {
         "assessed_at": (now - timedelta(days=10)).isoformat(),
         "weight_kg": 9.8, "length_height_cm": 79.0, "position": "L", "muac_cm": 14.6,
         "item_responses": _gs1_responses_around_tau(58.0, pass_below=True, pass_window=3),
         "parent_concern": "none",
     })
 
-    # 5. Completed closed-loop case (SM2-IND-005, ~25 mo)
-    a_ind5 = _save_assessment(db, children_map["SM2-IND-005"], chw, "seed-ind005-v1", {
+    # 5. Completed closed-loop case (SMILE-IND-005, ~25 mo)
+    a_ind5 = _save_assessment(db, children_map["SMILE-IND-005"], chw, "seed-ind005-v1", {
         "assessed_at": (now - timedelta(days=60)).isoformat(),
         "weight_kg": 10.6, "length_height_cm": 81.2, "position": "H", "muac_cm": 12.1, "hemoglobin_g_dl": 10.1,
         "item_responses": _gs1_responses_around_tau(60.0, pass_below=False),
@@ -237,7 +237,7 @@ def seed_demo_data(db: Session) -> None:
         "notes": "Mild-moderate stunting and MAM with delayed expressive words.",
     })
     ref_ind5 = Referral(
-        child_id=children_map["SM2-IND-005"].id,
+        child_id=children_map["SMILE-IND-005"].id,
         assessment_id=a_ind5.id,
         urgency="priority_30d",
         reason="Low DAZ and MAM requiring nutrition & speech-language evaluation.",
@@ -254,14 +254,14 @@ def seed_demo_data(db: Session) -> None:
     db.flush()
     record_audit_event(db, clinician, "referral.outcome_confirmed", "referral", ref_ind5.id, {"outcome": ref_ind5.clinician_reference_outcome})
 
-    # 6. Kenya longitudinal declining trajectory (SM2-KEN-001, ~14 mo)
-    _save_assessment(db, children_map["SM2-KEN-001"], chw, "seed-ken001-v1", {
+    # 6. Kenya longitudinal declining trajectory (SMILE-KEN-001, ~14 mo)
+    _save_assessment(db, children_map["SMILE-KEN-001"], chw, "seed-ken001-v1", {
         "assessed_at": (now - timedelta(days=200)).isoformat(),
         "weight_kg": 7.6, "length_height_cm": 66.5, "position": "L", "muac_cm": 13.6,
         "item_responses": _gs1_responses_around_tau(38.0, pass_below=True, pass_window=4),
         "parent_concern": "none",
     })
-    a_ken2 = _save_assessment(db, children_map["SM2-KEN-001"], chw, "seed-ken001-v2", {
+    a_ken2 = _save_assessment(db, children_map["SMILE-KEN-001"], chw, "seed-ken001-v2", {
         "assessed_at": (now - timedelta(days=12)).isoformat(),
         "weight_kg": 8.2, "length_height_cm": 73.0, "position": "L", "muac_cm": 12.2, "hemoglobin_g_dl": 9.8,
         "item_responses": _gs1_responses_around_tau(48.0, pass_below=False),
@@ -270,7 +270,7 @@ def seed_demo_data(db: Session) -> None:
         "notes": "Declining DAZ trajectory + maternal stress PHQ-2=3.",
     })
     ref_ken = Referral(
-        child_id=children_map["SM2-KEN-001"].id,
+        child_id=children_map["SMILE-KEN-001"].id,
         assessment_id=a_ken2.id,
         urgency="priority_30d",
         reason="Longitudinal developmental faltering, MAM, and caregiver stress support.",
@@ -281,16 +281,16 @@ def seed_demo_data(db: Session) -> None:
     db.add(ref_ken)
     db.flush()
 
-    # 7. Colombia borderline child (SM2-COL-001, ~20 mo)
-    _save_assessment(db, children_map["SM2-COL-001"], chw, "seed-col001-v1", {
+    # 7. Colombia borderline child (SMILE-COL-001, ~20 mo)
+    _save_assessment(db, children_map["SMILE-COL-001"], chw, "seed-col001-v1", {
         "assessed_at": (now - timedelta(days=7)).isoformat(),
         "weight_kg": 10.5, "length_height_cm": 82.0, "position": "L", "muac_cm": 14.2,
         "item_responses": _gs1_responses_around_tau(56.0, pass_below=True, pass_window=-3),
         "parent_concern": "some_concern",
     })
 
-    # 8. Brazil thriving late-preterm infant (SM2-BRA-001, ~10 mo)
-    _save_assessment(db, children_map["SM2-BRA-001"], chw, "seed-bra001-v1", {
+    # 8. Brazil thriving late-preterm infant (SMILE-BRA-001, ~10 mo)
+    _save_assessment(db, children_map["SMILE-BRA-001"], chw, "seed-bra001-v1", {
         "assessed_at": (now - timedelta(days=4)).isoformat(),
         "weight_kg": 8.9, "length_height_cm": 72.5, "position": "L", "muac_cm": 14.6,
         "item_responses": _gs1_responses_around_tau(46.0, pass_below=True, pass_window=4),

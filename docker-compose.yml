@@ -25,7 +25,7 @@ services:
       SMILE_SECRET_KEY: ${SMILE_SECRET_KEY:-}
       SMILE_AI_MODE: ${SMILE_AI_MODE:-active}
       SMILE_CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://localhost:8080
-      SMILE_SEED_DEMO: "true"
+      SMILE_SEED_DEMO: ${SMILE_SEED_DEMO:-true}
     depends_on:
       postgres:
         condition: service_healthy

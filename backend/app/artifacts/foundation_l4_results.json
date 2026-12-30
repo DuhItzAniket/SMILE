@@ -1,5 +1,5 @@
 {
-  "model_version": "smile-fm-65m-v1.0.0",
+  "model_version": "smile-fm-65m",
   "total_parameters": 65012060,
   "trainable_parameters": 65012060,
   "gpu": "NVIDIA L4",
@@ -59,10 +59,11 @@
     "note": "ZAF Limpopo MDAT dev_delay labels held out from Stage 1 pretraining. Full eval maps unscaled mdat_*_daz tokens into monotonic skip slots."
   },
   "calibration": {
-    "platt_a": 0.65487,
-    "platt_b": -0.19401,
-    "mondrian_q0": 0.39171,
-    "mondrian_q1": 0.87119
+    "platt_a": 0.74034,
+    "platt_b": 0.0304,
+    "mondrian_q0": 0.44698,
+    "mondrian_q1": 0.82912,
+    "source": "post_int8_split_cal_va_vovk_higher"
   },
   "export": {
     "fp16_pt_mb": 124.03,
@@ -85,5 +86,11 @@
         4
       ]
     ]
+  },
+  "calibration_bf16_pre_quant": {
+    "platt_a": 0.65487,
+    "platt_b": -0.19401,
+    "mondrian_q0": 0.39171,
+    "mondrian_q1": 0.87119
   }
 }

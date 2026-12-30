@@ -1,0 +1,360 @@
+{
+  "generated_at": "2026-12-30T22:17:57.904845+00:00",
+  "executive_verdict": {
+    "edge_student": "Well-regularized (virtually zero overfitting: Train-Test AUROC gap +0.0055, Test ECE 0.0297, Mondrian 90.1% coverage). Remains the primary production engine.",
+    "foundation_model": "Stage 1 converged smoothly (best val loss -1.5148 at Ep 11, +0.0002 mild inflection at Ep 12). Stage 2 forensic audit caught a country-context token shortcut (NLD seq_len=13 vs LMIC seq_len=16), bf16-to-INT8 calibration drift (now recalibrated), and oracle early-stopping bias \u2014 all patched for the next GPU run and documented transparently.",
+    "distillation_finding": "De-biased (no-epi) teacher logit distillation into a monotone 11-feature GBDT boosts 5-fold pooled AUROC from 0.7593 to 0.7727 (+0.0134), within-NLD AUROC from 0.7309 to 0.7466 (+0.0157), and AUPRC from 0.4385 to 0.4647 (+0.0262) without copying country shortcuts."
+  },
+  "stage1_pretraining": {
+    "epochs": 12,
+    "best_epoch": {
+      "epoch": 11,
+      "train_loss": -1.5109,
+      "val_loss": -1.5148,
+      "val_mcm": -1.5511,
+      "val_mal": 0.0283,
+      "lr": 3.52e-05
+    },
+    "final_epoch": {
+      "epoch": 12,
+      "train_loss": -1.5191,
+      "val_loss": -1.5146,
+      "val_mcm": -1.5463,
+      "val_mal": 0.0296,
+      "lr": 3e-05
+    },
+    "ep11_to_ep12_val_delta": 0.0002,
+    "macro_aggregate_row_share_pct": 80.52,
+    "individual_child_row_share_pct": 19.48,
+    "curve": [
+      {
+        "epoch": 1,
+        "train_loss": -0.9082,
+        "val_loss": -1.3036,
+        "val_mcm": -1.3799,
+        "val_mal": 0.058,
+        "lr": 0.0003
+      },
+      {
+        "epoch": 2,
+        "train_loss": -1.3294,
+        "val_loss": -1.3465,
+        "val_mcm": -1.4502,
+        "val_mal": 0.0595,
+        "lr": 0.000292
+      },
+      {
+        "epoch": 3,
+        "train_loss": -1.3789,
+        "val_loss": -1.4101,
+        "val_mcm": -1.4619,
+        "val_mal": 0.0416,
+        "lr": 0.000274
+      },
+      {
+        "epoch": 4,
+        "train_loss": -1.4076,
+        "val_loss": -1.4304,
+        "val_mcm": -1.4858,
+        "val_mal": 0.0393,
+        "lr": 0.000247
+      },
+      {
+        "epoch": 5,
+        "train_loss": -1.4281,
+        "val_loss": -1.4522,
+        "val_mcm": -1.5027,
+        "val_mal": 0.0394,
+        "lr": 0.000215
+      },
+      {
+        "epoch": 6,
+        "train_loss": -1.4457,
+        "val_loss": -1.4309,
+        "val_mcm": -1.4926,
+        "val_mal": 0.0564,
+        "lr": 0.000179
+      },
+      {
+        "epoch": 7,
+        "train_loss": -1.4609,
+        "val_loss": -1.4694,
+        "val_mcm": -1.5146,
+        "val_mal": 0.0333,
+        "lr": 0.000141
+      },
+      {
+        "epoch": 8,
+        "train_loss": -1.4748,
+        "val_loss": -1.4826,
+        "val_mcm": -1.5265,
+        "val_mal": 0.0351,
+        "lr": 0.000105
+      },
+      {
+        "epoch": 9,
+        "train_loss": -1.4915,
+        "val_loss": -1.4946,
+        "val_mcm": -1.5336,
+        "val_mal": 0.0354,
+        "lr": 7.44e-05
+      },
+      {
+        "epoch": 10,
+        "train_loss": -1.5008,
+        "val_loss": -1.5115,
+        "val_mcm": -1.5486,
+        "val_mal": 0.0295,
+        "lr": 5.04e-05
+      },
+      {
+        "epoch": 11,
+        "train_loss": -1.5109,
+        "val_loss": -1.5148,
+        "val_mcm": -1.5511,
+        "val_mal": 0.0283,
+        "lr": 3.52e-05
+      },
+      {
+        "epoch": 12,
+        "train_loss": -1.5191,
+        "val_loss": -1.5146,
+        "val_mcm": -1.5463,
+        "val_mal": 0.0296,
+        "lr": 3e-05
+      }
+    ],
+    "known_audit_caveats": [
+      "Initial L4 run used a row-level 95/5 split (~74.6% child overlap in childdevdata) and unseeded eval masking (fixed in build_colab_50m_notebook.py).",
+      "80.5% of pretraining rows are country-year aggregate nutrition/ECD/IFRC/IPC tables; 19.5% are individual child records."
+    ]
+  },
+  "stage2_foundation_audit": {
+    "cal_va_n": 1375,
+    "cal_va_auroc_int8": 0.808,
+    "cal_va_auroc_no_epi_int8": 0.7997,
+    "cal_va_traj_rmse_int8": 0.8925,
+    "country_shortcut_probe": {
+      "n_nld_rows_tested": 1220,
+      "mean_logit_orig_nld": -1.9475,
+      "mean_logit_with_col_epi_tokens": -4.8604,
+      "mean_logit_shift": -2.9129,
+      "mean_prob_orig_nld": 0.2394,
+      "mean_prob_swapped_col": 0.0768
+    },
+    "calibration_remediation": {
+      "pre_quant_bf16_params": {
+        "platt_a": 0.65487,
+        "platt_b": -0.19401,
+        "mondrian_q0": 0.39171,
+        "mondrian_q1": 0.87119
+      },
+      "pre_quant_on_int8_eval": {
+        "mean_pred_prob": 0.2165,
+        "observed_prevalence": 0.2385,
+        "ece": 0.0436,
+        "cal_slope": 1.1608,
+        "cal_intercept": 0.3091,
+        "mondrian_cov_overall": 0.9091,
+        "mondrian_cov_class0": 0.8968,
+        "mondrian_cov_class1": 0.9482
+      },
+      "post_int8_split_params": {
+        "platt_a": 0.74034,
+        "platt_b": 0.0304,
+        "mondrian_q0": 0.44698,
+        "mondrian_q1": 0.82912,
+        "source": "post_int8_split_cal_va_vovk_higher"
+      },
+      "post_int8_on_unseen_conf_half": {
+        "n_platt": 687,
+        "n_conf": 688,
+        "mean_pred_prob": 0.2369,
+        "observed_prevalence": 0.2456,
+        "ece": 0.0348,
+        "cal_slope": 1.0488,
+        "cal_intercept": 0.1004,
+        "mondrian_cov_overall": 0.907,
+        "mondrian_cov_class0": 0.9056,
+        "mondrian_cov_class1": 0.9112
+      }
+    },
+    "known_audit_caveats": [
+      "Initial L4 run fine-tuned unweighted BCE (causing LOCO Pooled 0.6962 vs Macro 0.7754) and peeked at va_idx for max-of-6-epoch early stopping (both fixed in build_colab_50m_notebook.py).",
+      "External ZAF Limpopo MDAT 0.9962 full-skip score is algebraically tautological with the cross-sectional label; 0.7542 transformer-only AUROC is the valid cross-instrument metric."
+    ]
+  },
+  "edge_student_audit": {
+    "splits": {
+      "train_70": {
+        "n": 9610,
+        "prevalence": 0.2226,
+        "head1_auroc": 0.8029,
+        "head1_auprc": 0.5131,
+        "head1_brier": 0.1385,
+        "head1_logloss": 0.4242,
+        "head1_ece": 0.0203,
+        "cal_slope": 1.2546,
+        "cal_intercept": 0.2148,
+        "severe_auroc": 0.8887,
+        "traj_rmse": 0.9151,
+        "traj_mae": 0.7426
+      },
+      "cal_platt_7_5": {
+        "n": 1058,
+        "prevalence": 0.2231,
+        "head1_auroc": 0.7552,
+        "head1_auprc": 0.4552,
+        "head1_brier": 0.1484,
+        "head1_logloss": 0.4523,
+        "head1_ece": 0.0507,
+        "cal_slope": 0.9996,
+        "cal_intercept": -0.0005,
+        "severe_auroc": 0.7869,
+        "traj_rmse": 0.9349,
+        "traj_mae": 0.7562
+      },
+      "cal_conformal_7_5": {
+        "n": 976,
+        "prevalence": 0.2336,
+        "head1_auroc": 0.8001,
+        "head1_auprc": 0.5343,
+        "head1_brier": 0.1425,
+        "head1_logloss": 0.4362,
+        "head1_ece": 0.0219,
+        "cal_slope": 1.2233,
+        "cal_intercept": 0.2399,
+        "severe_auroc": 0.8839,
+        "traj_rmse": 0.9254,
+        "traj_mae": 0.751
+      },
+      "held_out_test_15": {
+        "n": 2102,
+        "prevalence": 0.2388,
+        "head1_auroc": 0.7974,
+        "head1_auprc": 0.5285,
+        "head1_brier": 0.1455,
+        "head1_logloss": 0.4413,
+        "head1_ece": 0.0297,
+        "cal_slope": 1.2132,
+        "cal_intercept": 0.2758,
+        "severe_auroc": 0.843,
+        "traj_rmse": 0.9344,
+        "traj_mae": 0.7518
+      }
+    },
+    "train_minus_test_auroc_gap": 0.0055,
+    "cv_5fold_auroc": 0.8001,
+    "permutation_sanity_auroc": 0.508,
+    "age_band_12_24m_threshold_analysis": {
+      "n": 840,
+      "auroc": 0.8274,
+      "at_pooled_refer_0_3408": {
+        "sensitivity": 0.3069,
+        "specificity": 0.9648
+      },
+      "at_age_adjusted_0_1790": {
+        "sensitivity": 0.6733,
+        "specificity": 0.8349
+      }
+    },
+    "country_horizon_and_missingness": {
+      "COL": {
+        "n": 591,
+        "prevalence": 0.0203,
+        "mean_horizon_months": 18.77,
+        "pearson_r_curr_vs_next_daz": 0.5476,
+        "res_language_missing_pct": 100.0,
+        "res_social_cognitive_missing_pct": 0.0
+      },
+      "JAM": {
+        "n": 446,
+        "prevalence": 0.0135,
+        "mean_horizon_months": 10.58,
+        "pearson_r_curr_vs_next_daz": 0.5855,
+        "res_language_missing_pct": 100.0,
+        "res_social_cognitive_missing_pct": 0.0
+      },
+      "NLD": {
+        "n": 12182,
+        "prevalence": 0.2516,
+        "mean_horizon_months": 3.53,
+        "pearson_r_curr_vs_next_daz": 0.4125,
+        "res_language_missing_pct": 0.1,
+        "res_social_cognitive_missing_pct": 100.0
+      },
+      "ZAF": {
+        "n": 527,
+        "prevalence": 0.0417,
+        "mean_horizon_months": 14.4,
+        "pearson_r_curr_vs_next_daz": 0.1024,
+        "res_language_missing_pct": 100.0,
+        "res_social_cognitive_missing_pct": 0.0
+      }
+    }
+  },
+  "strict_zero_overlap_hybrid_blend": {
+    "n_rows": 208,
+    "prevalence": 0.2356,
+    "results": [
+      {
+        "w_fm65m": 0.0,
+        "auroc": 0.7684,
+        "auprc": 0.482,
+        "brier": 0.1517,
+        "log_loss": 0.4516
+      },
+      {
+        "w_fm65m": 0.2,
+        "auroc": 0.7745,
+        "auprc": 0.4865,
+        "brier": 0.1502,
+        "log_loss": 0.4459
+      },
+      {
+        "w_fm65m": 0.35,
+        "auroc": 0.7782,
+        "auprc": 0.478,
+        "brier": 0.1497,
+        "log_loss": 0.4435
+      },
+      {
+        "w_fm65m": 0.5,
+        "auroc": 0.7795,
+        "auprc": 0.4721,
+        "brier": 0.1497,
+        "log_loss": 0.4425
+      },
+      {
+        "w_fm65m": 1.0,
+        "auroc": 0.7812,
+        "auprc": 0.4574,
+        "brier": 0.1531,
+        "log_loss": 0.4487
+      }
+    ]
+  },
+  "debiased_knowledge_distillation": {
+    "evaluation_protocol": "5-fold child-grouped CV on held-out cal_va (n=1,375), teacher logits extracted from SMILE-FM-65M INT8 ONNX",
+    "hard_label_student": {
+      "pooled_auroc": 0.7593,
+      "within_nld_auroc": 0.7309,
+      "auprc": 0.4385,
+      "brier": 0.1568,
+      "traj_rmse": 0.9422
+    },
+    "kd_full_epi_teacher": {
+      "pooled_auroc": 0.7729,
+      "within_nld_auroc": 0.746,
+      "auprc": 0.4676,
+      "brier": 0.1605
+    },
+    "kd_debiased_no_epi_teacher": {
+      "pooled_auroc": 0.7727,
+      "within_nld_auroc": 0.7466,
+      "auprc": 0.4647,
+      "brier": 0.1609,
+      "traj_rmse": 0.937
+    }
+  }
+}

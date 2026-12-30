@@ -41,7 +41,7 @@ class SmileFoundationConfig:
     n_mono_features: int = len(MONO_FEATURE_NAMES)
     dropout: float = 0.05
     max_seq_len: int = 32
-    model_version: str = "smile-fm-65m-v1.0.0"
+    model_version: str = "smile-fm-65m"
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -145,7 +145,11 @@ class MonotonicClinicalSafetySkip(nn.Module):
 
     def __init__(self, n_mono_features: int):
         super().__init__()
-        self.raw_weights = nn.Parameter(torch.full((n_mono_features,), -1.0))
+        init_w = torch.full((n_mono_features,), -1.0)
+        if n_mono_features >= 8:
+            # Slot 7 is noisy neg_daz_slope_per_year; start smaller than direct DAZ scores
+            init_w[7] = -3.0
+        self.raw_weights = nn.Parameter(init_w)
         self.bias = nn.Parameter(torch.zeros(1))
 
     def forward(self, mono_feats: torch.Tensor) -> torch.Tensor:
@@ -416,7 +420,7 @@ def write_model_spec(out_path: Path | None = None) -> dict:
         out_path = Path(__file__).resolve().parents[2] / "backend" / "app" / "artifacts" / "foundation_model_spec.json"
     model = SmileFoundationModel()
     spec = count_parameters(model)
-    spec["edge_student_version"] = "smile-global-ensemble-v2.0.0"
+    spec["edge_student_version"] = "smile-global-ensemble"
     spec["edge_student_onnx_bytes"] = 641610
     results_path = out_path.parent / "foundation_l4_results.json"
     if results_path.exists():

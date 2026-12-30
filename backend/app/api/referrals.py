@@ -11,9 +11,9 @@ from sqlalchemy.orm import Session
 
 from app.db.models import Child, Referral, User
 from app.db.session import get_db
-from app.security.auth import get_current_user, record_audit_event, require_roles
+from app.security.auth import ensure_child_access, get_current_user, record_audit_event, require_child_consent, require_roles
 
-router = APIRouter(prefix="/api/v2/referrals", tags=["Referrals"])
+router = APIRouter(prefix="/api/referrals", tags=["Referrals"])
 
 VALID_STATUSES = {"created", "scheduled", "attended", "evaluated", "support_started", "closed", "lost_to_followup"}
 
@@ -87,13 +87,15 @@ def _referral_dto(r: Referral, child: Child | None = None) -> dict:
 def list_referrals(
     status_filter: str | None = Query(default=None, alias="status"),
     db: Session = Depends(get_db),
-    _user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user),
 ):
     stmt = select(Referral).order_by(Referral.created_at.desc())
     if status_filter:
         stmt = stmt.where(Referral.status == status_filter)
     rows = db.execute(stmt).scalars().all()
     children = {c.id: c for c in db.execute(select(Child)).scalars().all()}
+    if user.role == "parent":
+        rows = [r for r in rows if children.get(r.child_id) and children[r.child_id].registered_by == user.id]
     items = [_referral_dto(r, children.get(r.child_id)) for r in rows]
     return {"items": items, "total": len(items)}
 
@@ -107,6 +109,13 @@ def create_referral(
     child = db.get(Child, body.child_id)
     if child is None:
         raise HTTPException(status_code=404, detail="Child not found")
+    ensure_child_access(user, child)
+    require_child_consent(db, child.id, "scope_service")
+    if body.assessment_id is not None:
+        from app.db.models import Assessment
+        linked = db.get(Assessment, body.assessment_id)
+        if linked is None or linked.child_id != child.id:
+            raise HTTPException(status_code=400, detail="assessment_id does not belong to specified child")
     ref = Referral(
         child_id=child.id,
         assessment_id=body.assessment_id,
@@ -137,8 +146,8 @@ def update_referral_status(
     if new_status not in VALID_STATUSES:
         raise HTTPException(status_code=400, detail=f"Invalid status; expected one of {sorted(VALID_STATUSES)}")
 
-    # Only clinician / supervisor / admin may record diagnostic reference outcomes
-    if body.clinician_reference_outcome and user.role not in ("clinician", "supervisor", "admin"):
+    # Only clinician / supervisor / admin may record or clear diagnostic reference outcomes
+    if body.clinician_reference_outcome is not None and user.role not in ("clinician", "supervisor", "admin"):
         raise HTTPException(status_code=403, detail="Only clinician, supervisor, or admin may record reference outcomes")
 
     now = datetime.now(timezone.utc)

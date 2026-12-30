@@ -34,7 +34,7 @@ export default function CopilotPage() {
     setQuestion('');
     setLoading(true);
     try {
-      const { data } = await api.post('/api/v2/copilot/ask', {
+      const { data } = await api.post('/api/copilot/ask', {
         question: text,
         child_age_months: ageMonths ? Number(ageMonths) : null,
         language: lang,
@@ -58,9 +58,12 @@ export default function CopilotPage() {
   return (
     <div className="max-w-4xl mx-auto space-y-5">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Grounded Nurturing Care &amp; CHW Co-Pilot</h1>
-        <p className="text-sm text-slate-500">
-          WHO 2024 LMM safety pattern: deterministic danger-sign interception before retrieval. Never generates diagnoses.
+        <div className="label-caps mb-1">Grounded Clinical Guidance</div>
+        <h1 className="font-display text-2xl sm:text-3xl font-semibold text-espresso-900">
+          Nurturing Care &amp; CHW Co-Pilot
+        </h1>
+        <p className="text-sm text-espresso-600 mt-0.5">
+          WHO LMM safety pattern: deterministic multilingual danger-sign interception before retrieval. Never generates diagnoses.
         </p>
       </div>
 
@@ -68,44 +71,46 @@ export default function CopilotPage() {
         {QUICK_PROMPTS.map((p) => (
           <button
             key={p}
+            type="button"
             onClick={() => ask(p)}
-            className="text-xs rounded-full border border-slate-200 bg-white px-3 py-1.5 text-slate-700 hover:border-teal-400 hover:text-teal-800 transition"
+            className="text-xs rounded-full border border-walnut-300 bg-ivory-50 px-3 py-1.5 text-espresso-800 hover:bg-ivory-200 hover:border-espresso-700 transition"
           >
             {p}
           </button>
         ))}
       </div>
 
-      <div className="card p-4 space-y-4 min-h-[380px] max-h-[540px] overflow-y-auto">
+      <div className="card-ivory p-5 space-y-4 min-h-[380px] max-h-[540px] overflow-y-auto">
         {messages.map((m, idx) => (
           <div key={idx} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
             <div
-              className={`max-w-[85%] rounded-2xl p-4 text-sm whitespace-pre-line ${
+              className={`max-w-[85%] rounded-2xl p-4 text-sm whitespace-pre-line leading-relaxed ${
                 m.role === 'user'
-                  ? 'bg-teal-700 text-white'
+                  ? 'bg-espresso-800 text-ivory-50 shadow-sm'
                   : m.danger_triggered
-                    ? 'bg-rose-50 border-2 border-rose-500 text-rose-950'
-                    : 'bg-slate-50 border border-slate-200 text-slate-800'
+                    ? 'bg-terracotta-50 border-2 border-terracotta-600 text-terracotta-800'
+                    : 'bg-ivory-200 border border-walnut-200 text-espresso-900'
               }`}
             >
               {m.danger_triggered && (
-                <div className="flex items-center gap-2 font-bold text-rose-700 mb-2">
+                <div className="flex items-center gap-2 font-bold text-terracotta-800 mb-2">
                   <AlertTriangle className="w-5 h-5" /> IMMEDIATE SAFETY INTERCEPTOR
                 </div>
               )}
               <div>{m.answer}</div>
               {m.role === 'assistant' && (
-                <div className="mt-3 pt-2 border-t border-slate-200/70 flex flex-wrap items-center justify-between gap-2">
+                <div className="mt-3 pt-2.5 border-t border-walnut-300/70 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap gap-1.5">
                     {(m.citations || []).map((c, i) => (
-                      <span key={i} className="inline-flex items-center gap-1 text-[11px] bg-white border border-slate-200 rounded-full px-2 py-0.5 text-slate-600">
-                        <BookOpen className="w-3 h-3" /> {c.title}
+                      <span key={i} className="inline-flex items-center gap-1 text-[11px] bg-ivory-50 border border-walnut-300 rounded-full px-2.5 py-0.5 text-espresso-700">
+                        <BookOpen className="w-3 h-3 text-walnut-500" /> {c.title}
                       </span>
                     ))}
                   </div>
                   <button
+                    type="button"
                     onClick={() => speakText(m.answer, lang)}
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-700 hover:underline"
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-espresso-800 hover:text-espresso-900 hover:underline"
                   >
                     <Volume2 className="w-3.5 h-3.5" /> {t('readAloud')}
                   </button>
@@ -114,7 +119,7 @@ export default function CopilotPage() {
             </div>
           </div>
         ))}
-        {loading && <div className="text-xs text-slate-400">Checking safety rules &amp; retrieving approved guidance…</div>}
+        {loading && <div className="text-xs text-espresso-500 italic">Checking safety rules &amp; retrieving approved guidance…</div>}
       </div>
 
       <form
@@ -122,7 +127,7 @@ export default function CopilotPage() {
           e.preventDefault();
           ask();
         }}
-        className="card p-3 flex flex-wrap sm:flex-nowrap gap-2 items-center"
+        className="card-ivory p-3 flex flex-wrap sm:flex-nowrap gap-2 items-center"
       >
         <input
           type="number"
@@ -130,24 +135,25 @@ export default function CopilotPage() {
           max="72"
           value={ageMonths}
           onChange={(e) => setAgeMonths(e.target.value)}
-          className="w-24 rounded-xl border border-slate-200 px-3 py-2 text-xs"
+          className="input-ivory w-24 text-xs"
           title="Child age in months"
           placeholder="Age (m)"
+          aria-label="Child age in months"
         />
         <input
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
           placeholder="Ask about play, feeding, preterm age, milestones, danger signs…"
-          className="flex-1 rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:border-teal-600 outline-none"
+          className="input-ivory flex-1"
         />
-        <button type="submit" disabled={loading} className="btn-primary">
+        <button type="submit" disabled={loading} className="btn-espresso shrink-0">
           <Send className="w-4 h-4" /> Ask
         </button>
       </form>
 
-      <div className="flex items-center gap-2 text-[11px] text-slate-500">
-        <ShieldCheck className="w-4 h-4 text-teal-600 shrink-0" />
-        Every answer is retrieved verbatim from curated WHO, UNICEF, CDC, or M-CHAT-R passages. Screening is not a medical diagnosis.
+      <div className="flex items-center gap-2 text-[11px] text-espresso-600">
+        <ShieldCheck className="w-4 h-4 text-sage-600 shrink-0" />
+        Every answer is retrieved verbatim from curated WHO, UNICEF, CDC, or M-CHAT-R passages. {t('clinicalSafetyNotice')}
       </div>
     </div>
   );

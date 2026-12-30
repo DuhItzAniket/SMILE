@@ -79,7 +79,7 @@ def download_file(url: str, dest: Path, force: bool = False) -> Path:
     dest.parent.mkdir(parents=True, exist_ok=True)
     if dest.exists() and dest.stat().st_size > 0 and not force:
         return dest
-    req = urllib.request.Request(url, headers={"User-Agent": "SMILE-2.0-data-downloader"})
+    req = urllib.request.Request(url, headers={"User-Agent": "SMILE-data-downloader"})
     with urllib.request.urlopen(req, timeout=60) as resp:
         content = resp.read()
     dest.write_bytes(content)

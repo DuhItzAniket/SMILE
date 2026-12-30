@@ -31,5 +31,5 @@ WHO currently publishes SMART Guidelines Digital Adaptation Kits for child healt
 | `-2.0 <= DAZ_corrected < -1.0` or `M-CHAT-R 3–7` or `MAM` or `high` concern | Routine | `monitor` + rescreen 4–8 wk | Can only upgrade |
 
 ## 3. Aggregate Interoperability (DHIS2)
-- Endpoint: `GET /api/v2/analytics/dhis2-export?k_min=5` (`dataSet: "SMILE_ECD_MONTHLY"`)
+- Endpoint: `GET /api/analytics/dhis2-export?k_min=5` (`dataSet: "SMILE_ECD_MONTHLY"`)
 - Enforces **k-anonymity small-cell suppression** (`<5_SUPPRESSED`) per org unit (`country_code`). Zero PII is exported.

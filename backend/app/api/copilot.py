@@ -1,4 +1,4 @@
-"""Grounded WHO/UNICEF/CDC co-pilot endpoint (/api/v2/copilot)."""
+"""Grounded WHO/UNICEF/CDC co-pilot endpoint (/api/copilot)."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from app.db.models import User
 from app.security.auth import get_current_user
 from app.services.copilot_rag import ask_copilot
 
-router = APIRouter(prefix="/api/v2/copilot", tags=["Co-Pilot"])
+router = APIRouter(prefix="/api/copilot", tags=["Co-Pilot"])
 
 
 class CopilotRequest(BaseModel):

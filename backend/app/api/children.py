@@ -14,10 +14,10 @@ from sqlalchemy.orm import Session
 
 from app.db.models import Assessment, Child, Consent, Referral, User
 from app.db.session import get_db
-from app.security.auth import get_current_user, record_audit_event, require_roles
+from app.security.auth import ensure_child_access, get_current_user, record_audit_event, require_roles
 from smile_core import compute_ages
 
-router = APIRouter(prefix="/api/v2/children", tags=["Children"])
+router = APIRouter(prefix="/api/children", tags=["Children"])
 
 CENTILES_PATH = Path(__file__).resolve().parents[3] / "packages" / "smile-core" / "smile_core" / "data" / "dscore_centiles.json"
 
@@ -95,9 +95,11 @@ def list_children(
     q: str | None = Query(default=None),
     country: str | None = Query(default=None),
     db: Session = Depends(get_db),
-    _user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user),
 ):
     stmt = select(Child).order_by(Child.created_at.desc())
+    if user.role == "parent":
+        stmt = stmt.where(Child.registered_by == user.id)
     if q:
         like = f"%{q.strip()}%"
         stmt = stmt.where(or_(Child.display_name.ilike(like), Child.external_code.ilike(like), Child.caregiver_name.ilike(like)))
@@ -119,9 +121,15 @@ def create_child(
     db: Session = Depends(get_db),
     user: User = Depends(require_roles("chw", "parent", "clinician", "supervisor")),
 ):
+    today = date.today()
+    if body.birth_date > today:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="birth_date cannot be in the future")
+    if (today - body.birth_date).days > 2225:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="SMILE supports children aged 0–72 months")
+
     sex_norm = "male" if body.sex.strip().lower().startswith("m") else "female"
     cc = body.country_code.strip().upper()[:8]
-    code = (body.external_code or f"SM2-{cc}-{uuid.uuid4().hex[:6].upper()}").strip()
+    code = (body.external_code or f"SMILE-{cc}-{uuid.uuid4().hex[:6].upper()}").strip()
     if db.execute(select(Child).where(Child.external_code == code)).scalar_one_or_none():
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"external_code '{code}' already exists")
 
@@ -164,11 +172,12 @@ def create_child(
 def get_child(
     child_id: str,
     db: Session = Depends(get_db),
-    _user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user),
 ):
     child = db.get(Child, child_id)
     if child is None:
         raise HTTPException(status_code=404, detail="Child not found")
+    ensure_child_access(user, child)
     assessments = db.execute(
         select(Assessment).where(Assessment.child_id == child.id).order_by(Assessment.assessed_at.desc())
     ).scalars().all()
@@ -185,11 +194,12 @@ def get_child(
 def get_child_trajectory(
     child_id: str,
     db: Session = Depends(get_db),
-    _user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user),
 ):
     child = db.get(Child, child_id)
     if child is None:
         raise HTTPException(status_code=404, detail="Child not found")
+    ensure_child_access(user, child)
     assessments = db.execute(
         select(Assessment).where(Assessment.child_id == child.id).order_by(Assessment.assessed_at.asc())
     ).scalars().all()
@@ -238,6 +248,7 @@ def update_consent(
     child = db.get(Child, child_id)
     if child is None:
         raise HTTPException(status_code=404, detail="Child not found")
+    ensure_child_access(user, child)
     consent = db.execute(select(Consent).where(Consent.child_id == child.id)).scalar_one_or_none()
     if consent is None:
         consent = Consent(child_id=child.id, guardian_name=body.guardian_name or child.caregiver_name or "Guardian", jurisdiction=child.country_code)

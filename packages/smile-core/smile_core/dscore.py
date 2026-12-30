@@ -293,6 +293,43 @@ def _interp_ref_params(rt: pd.DataFrame, age_years: float) -> dict[str, float] |
     return out
 
 
+def _resolve_ref_params(
+    resolved: str,
+    pop: str,
+    age_years: float,
+    allow_extended: bool = False,
+) -> dict[str, float] | None:
+    rt = _get_reference_table(resolved, pop)
+    params = _interp_ref_params(rt, age_years)
+    if params is not None:
+        return params
+    if not allow_extended or not math.isfinite(age_years):
+        return None
+    if age_years <= 3.5647 or age_years > 6.25:
+        return None
+    if pop not in ("preliminary_standards", "descriptive", "phase1"):
+        return None
+
+    ext_pop = (
+        "descriptive"
+        if resolved == "gsed2510"
+        else ("phase1" if resolved in ("gsed2406", "gsed2212") else pop)
+    )
+    ext_rt = _get_reference_table(resolved, ext_pop)
+    if ext_rt.empty:
+        return None
+    max_age = float(ext_rt["age"].iloc[-1])
+    if age_years <= max_age:
+        return _interp_ref_params(ext_rt, age_years)
+
+    tail = _interp_ref_params(ext_rt, max_age)
+    if tail is None:
+        return None
+    # Smooth C0 extrapolation past 60m matching get_mu slope (+4.0 D/yr for t > 3.5)
+    tail["mu"] = float(tail["mu"]) + 4.0 * (age_years - max_age)
+    return tail
+
+
 def compute_daz(
     d_score: float | None,
     age_years: float | None,
@@ -309,8 +346,7 @@ def compute_daz(
     resolved = resolve_key(key)
     meta = get_key_meta(resolved)
     pop = population or str(meta.get("base_population", "preliminary_standards"))
-    rt = _get_reference_table(resolved, pop)
-    params = _interp_ref_params(rt, age_years)
+    params = _resolve_ref_params(resolved, pop, age_years, allow_extended=(population is None))
     if params is None:
         return None
 
@@ -359,8 +395,7 @@ def compute_zad(
     resolved = resolve_key(key)
     meta = get_key_meta(resolved)
     pop = population or str(meta.get("base_population", "preliminary_standards"))
-    rt = _get_reference_table(resolved, pop)
-    params = _interp_ref_params(rt, age_years)
+    params = _resolve_ref_params(resolved, pop, age_years, allow_extended=(population is None))
     if params is None:
         return None
 
@@ -437,7 +472,7 @@ def compute_dscore(
     var = float(np.sum(post * (qp - d_raw) ** 2))
     sem = math.sqrt(max(var, 0.0))
     d_rounded = round(d_raw, dec[0])
-    daz = compute_daz(d_rounded, age_y, key=resolved, population=pop, dec=dec[1])
+    daz = compute_daz(d_rounded, age_y, key=resolved, population=population, dec=dec[1])
 
     return DScoreResult(
         key=resolved,

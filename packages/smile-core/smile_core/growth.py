@@ -143,6 +143,10 @@ def _interp_lms(
     return l_val, m_val, s_val
 
 
+def _valid_pos(v: float | None) -> bool:
+    return v is not None and math.isfinite(float(v)) and float(v) > 0.0
+
+
 def evaluate_growth(
     sex: str | int,
     age_days: float,
@@ -154,6 +158,8 @@ def evaluate_growth(
     hemoglobin_g_dl: float | None = None,
 ) -> GrowthResult:
     """Evaluate WHO 0-60 mo anthropometric z-scores and nutrition classifications."""
+    if age_days is None or not math.isfinite(float(age_days)) or float(age_days) < 0.0:
+        raise ValueError("age_days must be finite and non-negative")
     sex_code = normalize_sex(sex)
     age_d = _round_half_up(float(age_days))
     age_m = round(float(age_days) / 30.4375, 2)
@@ -164,7 +170,13 @@ def evaluate_growth(
     used_tbl: str | None = None
 
     pos_norm = position.strip().upper() if position else None
-    if length_height_cm is not None and length_height_cm > 0:
+    has_weight = _valid_pos(weight_kg)
+    has_lh = _valid_pos(length_height_cm)
+    has_hc = _valid_pos(head_circ_cm)
+    has_muac = _valid_pos(muac_cm)
+    has_hb = _valid_pos(hemoglobin_g_dl)
+
+    if has_lh:
         adj_lh = float(length_height_cm)
         if age_d < HEIGHT_CUTOFF_DAYS and pos_norm == "H":
             adj_lh += LEN_HEI_OFFSET_CM
@@ -182,7 +194,7 @@ def evaluate_growth(
                 biv.append("HAZ")
 
     # Weight-for-age (WHO adjusted tails)
-    if in_age and weight_kg is not None and weight_kg > 0:
+    if in_age and has_weight:
         lms = _age_lookup("weianthro.csv").get((sex_code, age_d))
         if lms is not None:
             waz = round(_who_adjusted_z(float(weight_kg), *lms), 3)
@@ -190,7 +202,7 @@ def evaluate_growth(
                 biv.append("WAZ")
 
     # Weight-for-length (<731d) or weight-for-height (>=731d) (WHO adjusted tails)
-    if in_age and weight_kg is not None and weight_kg > 0 and adj_lh is not None and adj_lh > 0:
+    if in_age and has_weight and adj_lh is not None and adj_lh > 0:
         if age_d < HEIGHT_CUTOFF_DAYS:
             used_tbl = "wfl"
             lms = _interp_lms(_lenhei_grid("wflanthro.csv", "length"), sex_code, adj_lh)
@@ -203,7 +215,7 @@ def evaluate_growth(
                 biv.append("WHZ")
 
     # BMI-for-age (WHO adjusted tails)
-    if in_age and weight_kg is not None and weight_kg > 0 and adj_lh is not None and adj_lh > 0:
+    if in_age and has_weight and adj_lh is not None and adj_lh > 0:
         bmi = float(weight_kg) / ((adj_lh / 100.0) ** 2)
         lms = _age_lookup("bmianthro.csv").get((sex_code, age_d))
         if lms is not None:
@@ -212,7 +224,7 @@ def evaluate_growth(
                 biv.append("BMIZ")
 
     # Head circumference-for-age (unadjusted Box-Cox per WHO standards)
-    if in_age and head_circ_cm is not None and head_circ_cm > 0:
+    if in_age and has_hc:
         lms = _age_lookup("hcanthro.csv").get((sex_code, age_d))
         if lms is not None:
             hcz = round(_box_cox_z(float(head_circ_cm), *lms), 3)
@@ -220,7 +232,7 @@ def evaluate_growth(
                 biv.append("HCZ")
 
     # MUAC-for-age (WHO adjusted tails, valid 91..1856 days)
-    if MIN_MUAC_DAYS <= age_d <= MAX_AGE_DAYS and muac_cm is not None and muac_cm > 0:
+    if MIN_MUAC_DAYS <= age_d <= MAX_AGE_DAYS and has_muac:
         lms = _age_lookup("acanthro.csv").get((sex_code, age_d))
         if lms is not None:
             muacz = round(_who_adjusted_z(float(muac_cm), *lms), 3)
@@ -250,12 +262,12 @@ def evaluate_growth(
     mam = False
     wasting = "unknown"
     valid_whz = whz is not None and "WHZ" not in biv
-    valid_muac = age_m >= 6.0 and muac_cm is not None and muac_cm > 0 and "MUACZ" not in biv
+    valid_muac = age_m >= 6.0 and has_muac and "MUACZ" not in biv
     if valid_whz or valid_muac:
-        if (valid_whz and whz < -3.0) or (valid_muac and muac_cm < 11.5):
+        if (valid_whz and whz < -3.0) or (valid_muac and float(muac_cm) < 11.5):
             sam = True
             wasting = "sam"
-        elif (valid_whz and whz < -2.0) or (valid_muac and muac_cm < 12.5):
+        elif (valid_whz and whz < -2.0) or (valid_muac and float(muac_cm) < 12.5):
             mam = True
             wasting = "mam"
         elif valid_whz and whz > 3.0:
@@ -273,10 +285,10 @@ def evaluate_growth(
             head_circ_alert = "monitor"
 
     anemia = "unknown"
-    if age_m >= 6.0 and hemoglobin_g_dl is not None and hemoglobin_g_dl > 0:
-        if hemoglobin_g_dl < 7.0:
+    if age_m >= 6.0 and has_hb:
+        if float(hemoglobin_g_dl) < 7.0:
             anemia = "severe"
-        elif hemoglobin_g_dl < 11.0:
+        elif float(hemoglobin_g_dl) < 11.0:
             anemia = "mild_moderate"
         else:
             anemia = "none"

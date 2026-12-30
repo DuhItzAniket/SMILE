@@ -32,7 +32,7 @@ FEATURE_HUMAN_LABELS = {
 
 
 def _extract_pos_probs(outputs: list) -> np.ndarray:
-    probs_out = outputs[1]
+    probs_out = outputs[1] if len(outputs) >= 2 else outputs[0]
     if isinstance(probs_out, list):
         return np.clip(
             np.array([float(row.get(1, row.get("1", 0.0))) for row in probs_out], dtype=np.float64),
@@ -66,7 +66,7 @@ class OnnxPrognosticPredictor:
         }
 
         # Load verified ensemble members for Head 1 (at-risk / faltering)
-        self.members: list[tuple[str, float, ort.InferenceSession, str]] = []
+        self.members: list[tuple[str, float, ort.InferenceSession, str, str]] = []
         raw_members = self.bundle.get("ensemble_members") or [
             {"name": "primary", "filename": str(self.bundle["onnx_filename"]), "weight": 1.0}
         ]
@@ -78,23 +78,30 @@ class OnnxPrognosticPredictor:
             if not path.exists():
                 continue
             sess = ort.InferenceSession(str(path), providers=["CPUExecutionProvider"])
-            self.members.append((str(m["name"]), w, sess, sess.get_inputs()[0].name))
+            outs = sess.get_outputs()
+            prob_out = outs[1].name if len(outs) >= 2 else outs[0].name
+            self.members.append((str(m["name"]), w, sess, sess.get_inputs()[0].name, prob_out))
         if not self.members:
             path = artifacts_dir / str(self.bundle["onnx_filename"])
             sess = ort.InferenceSession(str(path), providers=["CPUExecutionProvider"])
-            self.members.append(("primary", 1.0, sess, sess.get_inputs()[0].name))
-        w_sum = sum(w for _, w, _, _ in self.members) or 1.0
-        self.members = [(n, w / w_sum, s, inp) for n, w, s, inp in self.members]
+            outs = sess.get_outputs()
+            prob_out = outs[1].name if len(outs) >= 2 else outs[0].name
+            self.members.append(("primary", 1.0, sess, sess.get_inputs()[0].name, prob_out))
+        w_sum = sum(w for _, w, _, _, _ in self.members) or 1.0
+        self.members = [(n, w / w_sum, s, inp, pout) for n, w, s, inp, pout in self.members]
 
         # Head 2: Severe Delay (next_daz_corrected < -2.0)
         self.severe_sess: ort.InferenceSession | None = None
         self.severe_input = ""
+        self.severe_prob_out = ""
         self.severe_a = 1.0
         self.severe_b = 0.0
         sev_cfg = self.bundle.get("severe_model")
         if sev_cfg and (artifacts_dir / str(sev_cfg["filename"])).exists():
             self.severe_sess = ort.InferenceSession(str(artifacts_dir / str(sev_cfg["filename"])), providers=["CPUExecutionProvider"])
             self.severe_input = self.severe_sess.get_inputs()[0].name
+            s_outs = self.severe_sess.get_outputs()
+            self.severe_prob_out = s_outs[1].name if len(s_outs) >= 2 else s_outs[0].name
             self.severe_a = float(sev_cfg.get("platt_a", 1.0))
             self.severe_b = float(sev_cfg.get("platt_b", 0.0))
 
@@ -111,8 +118,8 @@ class OnnxPrognosticPredictor:
     def _raw_predict_ensemble(self, x_mat: np.ndarray) -> np.ndarray:
         x32 = x_mat.astype(np.float32)
         blended_logit = np.zeros(x32.shape[0], dtype=np.float64)
-        for _name, weight, sess, inp_name in self.members:
-            p_m = _extract_pos_probs(sess.run(None, {inp_name: x32}))
+        for _name, weight, sess, inp_name, prob_out in self.members:
+            p_m = _extract_pos_probs(sess.run([prob_out], {inp_name: x32}))
             blended_logit += weight * logit(p_m)
         return np.clip(expit(blended_logit), 1e-6, 1.0 - 1e-6)
 
@@ -142,7 +149,7 @@ class OnnxPrognosticPredictor:
         # Head 2: Severe delay probability
         p_severe = None
         if self.severe_sess is not None:
-            p_sev_raw = _extract_pos_probs(self.severe_sess.run(None, {self.severe_input: x}))
+            p_sev_raw = _extract_pos_probs(self.severe_sess.run([self.severe_prob_out], {self.severe_input: x}))
             p_severe = round(float(np.clip(expit(self.severe_a * logit(p_sev_raw[0]) + self.severe_b), 1e-6, 1.0 - 1e-6)), 4)
 
         # Head 3: Continuous next-visit DAZ forecast + 90% conformal interval
@@ -188,7 +195,7 @@ class OnnxPrognosticPredictor:
 
         return {
             "model_version": self.model_version,
-            "ensemble_members": [n for n, _, _, _ in self.members],
+            "ensemble_members": [n for n, _, _, _, _ in self.members],
             "raw_probability": round(p_raw, 4),
             "calibrated_probability": round(p_cal, 4),
             "severe_delay_probability": p_severe,

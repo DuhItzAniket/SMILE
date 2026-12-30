@@ -823,7 +823,7 @@ def main() -> None:
     print("\n[6/6] Saving multi-head ONNX model bundle & evaluation JSON...")
     total_onnx_bytes = sum(m["size_bytes"] for m in ensemble_members) + int(sev_onnx_path.stat().st_size) + int(traj_onnx_path.stat().st_size)
     bundle = {
-        "model_version": "smile-global-ensemble-v2.0.0",
+        "model_version": "smile-global-ensemble",
         "model_family": "Multi-Head Stacked Monotone GBDT ONNX Ensemble (HGB + LGB + CatBoost) + Platt + Mondrian Conformal",
         "training_data": "childdevdata v1.1.0 (CC BY 4.0) harmonized onto WHO GSED D-score/DAZ (key=gsed2406)",
         "target_definition": "Head 1: next DAZ < -1.0 | Head 2: next DAZ < -2.0 | Head 3: continuous next DAZ (gap >= 30d)",

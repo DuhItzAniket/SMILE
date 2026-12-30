@@ -4,23 +4,21 @@
 
 <p align="center">
   <a href="https://github.com/DuhItzAniket/SMILE/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/DuhItzAniket/SMILE/actions/workflows/ci.yml/badge.svg"/></a>
-  <a href="https://github.com/DuhItzAniket/SMILE/releases/tag/v2.0.0"><img alt="Release" src="https://img.shields.io/badge/release-v2.0.0-0f766e?style=flat-square"/></a>
   <a href="https://colab.research.google.com/github/DuhItzAniket/SMILE/blob/main/notebooks/SMILE_Colab_L4_Foundation_65M.ipynb"><img alt="Open In Colab" src="https://colab.research.google.com/assets/colab-badge.svg"/></a>
-  <img alt="SMILE-FM" src="https://img.shields.io/badge/SMILE--FM-65.0M%20params-0ea5a4?style=flat-square"/>
-  <img alt="Corpus" src="https://img.shields.io/badge/corpus-363K%20real%20rows%20%C2%B7%2015%20sources-0284c7?style=flat-square"/>
-  <img alt="Edge ONNX" src="https://img.shields.io/badge/Edge%20ONNX-627%20KB%20CPU-005CED?style=flat-square&logo=onnx&logoColor=white"/>
-  <img alt="Python" src="https://img.shields.io/badge/python-3.12-3776ab?style=flat-square&logo=python&logoColor=white"/>
-  <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-0.115-009688?style=flat-square&logo=fastapi&logoColor=white"/>
-  <img alt="React" src="https://img.shields.io/badge/React-18%20PWA-61dafb?style=flat-square&logo=react&logoColor=0f172a"/>
-  <img alt="HL7 FHIR R4" src="https://img.shields.io/badge/HL7%20FHIR-R4%20(4.0.1)-d93b2b?style=flat-square"/>
-  <img alt="WHO GSED" src="https://img.shields.io/badge/WHO%20GSED-D--score%20v2.1.0-0093d5?style=flat-square"/>
-  <img alt="Languages" src="https://img.shields.io/badge/i18n-7%20langs%20%28RTL%29-f59e0b?style=flat-square"/>
-  <img alt="Tests" src="https://img.shields.io/badge/pytest-30%2F30%20passing-10b981?style=flat-square"/>
-  <img alt="License" src="https://img.shields.io/badge/data-CC%20BY%204.0%20%7C%20CC0%20%7C%20PD-64748b?style=flat-square"/>
+  <img alt="SMILE-FM" src="https://img.shields.io/badge/SMILE--FM-65.0M%20params-4A3322?style=flat-square"/>
+  <img alt="Corpus" src="https://img.shields.io/badge/corpus-363K%20real%20rows%20%C2%B7%2015%20sources-6B4735?style=flat-square"/>
+  <img alt="Edge ONNX" src="https://img.shields.io/badge/Edge%20ONNX-627%20KB%20CPU-2B5E49?style=flat-square&logo=onnx&logoColor=white"/>
+  <img alt="Python" src="https://img.shields.io/badge/Python-FastAPI-4A3322?style=flat-square&logo=python&logoColor=FFFDF9"/>
+  <img alt="React" src="https://img.shields.io/badge/React-Offline%20PWA-73563D?style=flat-square&logo=react&logoColor=FFFDF9"/>
+  <img alt="HL7 FHIR R4" src="https://img.shields.io/badge/HL7%20FHIR-R4-8B6F54?style=flat-square"/>
+  <img alt="WHO GSED" src="https://img.shields.io/badge/WHO%20GSED-D--score-2B5E49?style=flat-square"/>
+  <img alt="Languages" src="https://img.shields.io/badge/i18n-7%20langs%20%28RTL%29-A86B19?style=flat-square"/>
+  <img alt="Tests" src="https://img.shields.io/badge/pytest-33%2F33%20passing-2B5E49?style=flat-square"/>
+  <img alt="License" src="https://img.shields.io/badge/data-CC%20BY%204.0%20%7C%20CC0%20%7C%20PD-6B5646?style=flat-square"/>
 </p>
 
 <p align="center">
-  <b>SMILE</b> (<i>Smart Monitoring &amp; Intelligent Learning Environment</i>) is a global, open, FHIR R4-native, offline-first Early Childhood Development &amp; Child Nutrition (0–72 months) platform featuring a <b>65.01M-parameter global foundation model (<code>SMILE-FM-65M</code>)</b> trained on an NVIDIA L4 GPU over <b>363,399 real empirical records</b>, paired with a shipped <b>627 KB</b> calibrated multi-head ONNX edge ensemble, exact WHO psychometric parity, non-overridable clinical safety rules, and hardened authentication.
+  <b>SMILE</b> (<i>Smart Monitoring &amp; Intelligent Learning Environment</i>) is a global, open-source, HL7 FHIR R4-native, offline-first Early Childhood Development &amp; Child Nutrition (0–72 months) platform featuring a <b>65.01M-parameter global foundation teacher (<code>SMILE-FM-65M</code>)</b> trained on an NVIDIA L4 GPU over <b>363,399 real empirical records</b>, paired with a shipped <b>627 KB</b> calibrated multi-head ONNX edge ensemble, exact WHO psychometric parity, non-overridable clinical safety rules, hardened authentication, and a Warm Ivory &amp; Espresso editorial interface.
 </p>
 
 ---
@@ -28,24 +26,24 @@
 > [!IMPORTANT]
 > **Clinical Safety Notice:** SMILE is **decision support, not a medical diagnosis**. Deterministic clinical red flags (skill regression, SAM, severe anemia, extreme head circumference, overdue WHO motor windows, M-CHAT-R ≥ 8, severe DAZ delay) **always trigger referral** and can never be overridden by ML.
 
-## ✨ What SMILE Delivers
+## What SMILE Delivers
 
 | Capability | Implementation |
 |---|---|
-| **Two-Tier Global AI (`SMILE-FM-65M` + Edge ONNX)** | **Tier 1 (Foundation Teacher):** `SMILE-FM-65M` (**65,012,060 active trainable params**, 8-layer Pre-RMSNorm SwiGLU Transformer, 4,608 clinical/GSED/country tokens, 5 heads + monotonic safety skips) — **trained & verified on NVIDIA L4 GPU** (`0.7754` Macro LOCO, `0.7542` zero-shot ZAF MDAT, **`71.82 MB` INT8 ONNX**). **Tier 2 (Shipped Edge Student):** **627 KB** 3-head Stacked Monotone GBDT ONNX bundle (`CatBoost 0.7637 + LightGBM 0.2363`, pure `onnxruntime` CPU). |
-| **Global Psychometric Core (`smile-core`)** | Exact `D-score/dscore` v2.1.0 Rasch EAP & BCT/LMS DAZ parity (`gsed2406`, `gsed2510`, `dutch`, `gcdg`), WHO 2006 LMS growth z-scores (±0.7 cm position adjustment), AAP/WHO 24-month preterm corrected age, M-CHAT-R (reverse items 2/5/12), WHO 6 motor windows, and PHQ-2. |
-| **Honest Uncertainty & Safety** | Platt calibration + Mondrian class-conditional conformal prediction (`90.1%` empirical test coverage, `0.0%` empty sets). Ambiguous sets abstain to `needs_specialist_review` instead of guessing. |
-| **Adaptive Testing (CAT)** | Domain-balanced Rasch Fisher-information selection cuts the 136-item WHO GSED Short Form (`gs1`) down to **12 items (91.2% fewer questions)** while keeping `r = 0.9933`. |
-| **Hardened Auth & Privacy** | Argon2id (`64 MiB, t=3, p=4`, transparent rehash), password-strength policy, PyJWT 30m access + 7d rotating refresh tokens with **JTI revocation** on `/refresh` & `/logout`, brute-force lockout (**HTTP 429** after 5 failures), fail-fast `SMILE_SECRET_KEY` check in production, strict security headers, **DPDP §9 / GDPR Art. 8–9 tiered consent (`HTTP 403` gate)**, zero raw child video upload, and a **SHA-256 hash-chained audit ledger**. |
-| **Grounded Nurturing Care Co-Pilot** | Pre-retrieval deterministic IMCI / regression / crisis danger-sign interceptor before grounded retrieval from approved WHO, UNICEF, CDC, and M-CHAT-R passages. Never generates diagnoses. |
-| **Offline-First 7-Language PWA** | React 18 + Vite + Tailwind CSS + Recharts + jsPDF with Service Worker shell caching, IndexedDB outbox queue (`client_uuid` idempotent batch sync), Web Speech TTS, PDF passport export, and 7 languages: `en`, `es`, `fr`, **`ar` (RTL)**, `hi`, `te`, `sw`. |
-| **HL7 FHIR R4 & DHIS2 Export** | Native `Patient/$everything`, `Questionnaire/gsed-sf` (136 items), `Observation`, `Consent`, `RiskAssessment` (multi-head + conformal + forecast), `CarePlan`, `ServiceRequest`, `Provenance`, and `k ≥ 5` small-cell-suppressed `SMILE_ECD_MONTHLY` DHIS2 aggregate export. |
+| **Two-Tier Global AI (`SMILE-FM-65M` + Edge ONNX)** | **Tier 1 (Foundation Teacher):** `SMILE-FM-65M` (**65,012,060 active trainable params**, 8-layer Pre-RMSNorm SwiGLU Transformer, 4,608 clinical/GSED/country tokens, 5 heads + monotonic safety skips) — **trained & audited on NVIDIA L4 GPU** (`0.7754` Macro LOCO, `0.7542` zero-shot ZAF MDAT, post-INT8 recalibrated **`71.82 MB` INT8 ONNX**, de-biased no-epi inference). **Tier 2 (Shipped Edge Student):** **627 KB** 3-head Stacked Monotone GBDT ONNX bundle (`CatBoost 0.7637 + LightGBM 0.2363`, pure `onnxruntime` CPU). |
+| **Global Psychometric Core (`smile-core`)** | Exact `D-score/dscore` Rasch EAP & BCT/LMS DAZ parity (`gsed2406`, `gsed2510`, `dutch`, `gcdg`) extended seamlessly across **0–72 months**, WHO 2006 LMS growth z-scores (±0.7 cm position adjustment, finite/non-negative guards), AAP/WHO 24-month preterm corrected age, M-CHAT-R (reverse items 2/5/12), WHO 6 motor windows, and PHQ-2. |
+| **Honest Uncertainty & Safety** | Platt calibration + Mondrian class-conditional conformal prediction (`90.1%` edge empirical coverage, `90.7%` post-INT8 FM-65M unseen coverage, `0.0%` empty sets). Ambiguous sets abstain to `needs_specialist_review`; monotone late fusion supports all four clinical tiers (`typical`, `monitor`, `needs_specialist_review`, `refer`). |
+| **Adaptive Testing (CAT)** | Domain-balanced Rasch Fisher-information selection cuts the 136-item WHO GSED Short Form (`gs1`) down to **12 items (91.2% fewer questions)** while keeping `r = 0.9933`; offline field visits automatically select an **age-centered, domain-balanced 12-item checklist**. |
+| **Hardened Auth & Privacy** | Argon2id (`64 MiB, t=3, p=4`, transparent rehash), password-strength policy, PyJWT 30m access + 7d rotating refresh tokens with **JTI revocation** and `pwd_ts` invalidation on password change, unprivileged-only self-registration (`403` on privileged roles, `409` on duplicate email), child-level RBAC ownership, brute-force lockout (**HTTP 429** after 5 failures), fail-fast `SMILE_SECRET_KEY` check in production, **DPDP §9 / GDPR Art. 8–9 tiered consent (`HTTP 403` gate incl. FHIR `$everything`)**, zero raw child video upload, and a **SHA-256 hash-chained audit ledger**. |
+| **Grounded Nurturing Care Co-Pilot** | Pre-retrieval deterministic IMCI / regression / crisis danger-sign interceptor across **all 7 languages** (`en`, `es`, `fr`, `ar`, `hi`, `te`, `sw`) before retrieval from approved WHO, UNICEF, CDC, and M-CHAT-R passages. Never generates diagnoses. |
+| **Offline-First 7-Language PWA** | React 18 + Vite + Tailwind CSS + Recharts + jsPDF styled in a refined **Warm Ivory & Espresso/Walnut** editorial clinical palette with Service Worker shell caching, IndexedDB outbox queue (poison-pill isolated idempotent batch sync + automatic referral creation + clear-on-logout), Web Speech TTS, PDF passport export, and RTL Arabic support. |
+| **HL7 FHIR R4 & DHIS2 Export** | Native `Patient/$everything` (relative `fullUrl`s, `Consent.category`, consent-gated), `Questionnaire/gsed-sf` (136 items, `400` on invalid keys), `Observation`, `Consent`, `RiskAssessment`, `CarePlan`, `ServiceRequest`, `Provenance`, and `k ≥ 5` small-cell + complementary-suppressed `SMILE_ECD_MONTHLY` DHIS2 aggregate export. |
 
 ---
 
-## 🧠 SMILE-FM-65M (65.01M Parameters) — Trained & Verified on NVIDIA L4 GPU
+## SMILE-FM-65M (65.01M Parameters) — Trained & Audited on NVIDIA L4 GPU
 
-> **Verified Training Run:** Pretrained for **12 epochs** (`3,237.7 s` / ~54 min, `bf16` + Flash SDPA) on **363,399 real empirical records** (**3,650,047 observed tokens**, `0` synthetic rows), then fine-tuned on **13,746 longitudinal transitions**. Stage 1 converged smoothly (`train -0.9082 → -1.5191`, `val -1.3036 → -1.5146`, malnutrition BCE `0.0580 → 0.0296`). **Every single one of the `65,012,060` parameters** passes an automated backward gradient audit.
+> **Verified Training Run:** Pretrained for **12 epochs** (`3,237.7 s` / ~54 min, `bf16` + Flash SDPA) on **363,399 real empirical records** (**3,650,047 observed tokens**, `0` synthetic rows), then fine-tuned on **13,746 longitudinal transitions**. Stage 1 converged smoothly (`train -0.9082 → -1.5191`, `val -1.3036 → -1.5146`, **best `-1.5148` at Epoch 11**, malnutrition BCE `0.0580 → 0.0296`). **All `65,012,060` parameters** pass an automated backward gradient audit.
 
 - **Executed Colab Notebook:** [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/drive/1M8MP8fAmv6BSAYWIkVlqovGU1jiU2pN5) · [GitHub Executed Notebook](notebooks/SMILE_Colab_L4_Foundation_65M.ipynb) · [Google Drive Checkpoints (`SMILE_FM_65M`: `71.82 MB` INT8 ONNX · `124.03 MB` FP16 `.pt`)](https://drive.google.com/drive/folders/1OkJRUvM7PjWPNxnXVPi8IxvXbEHThpZW)
 
@@ -53,17 +51,32 @@
 
 | Benchmark | `SMILE-FM-65M` (`65.012M` · `71.82 MB` INT8 ONNX) | Edge Student (`627 KB` Stacked Monotone ONNX) | Key Takeaway |
 |---|---:|---:|---|
-| **4-Country Macro LOCO AUROC** | **`0.7754`** | `0.7640` | **FM-65M +0.0114** (also beats CatBoost `0.7667`) |
+| **4-Country Macro LOCO AUROC** | **`0.7754`** | `0.7640` | **FM-65M +0.0114** (beats CatBoost `0.7667`) |
 | **LOCO Per-Country (`COL / JAM / ZAF / NLD`)** | **`0.8925` / `0.9485` / `0.5922`** / `0.6683` | `0.8719` / `0.8689` / `0.5688` / **`0.7464`** | FM-65M leads all 3 LMIC cohorts; `NLD` holdout leaves only 1,564 rows |
 | **LOCO Pooled Zero-Shot AUROC** | `0.6962` | **`0.7635`** (`0.7740` recal.) | Edge stronger under `NLD` holdout imbalance |
 | **5-Fold GroupCV AUROC / Severe** | `0.7823` / `0.8330` | **`0.8001`** / **`0.8430`** *(test)* | Edge stronger in-distribution |
 | **Trajectory RMSE / MAE (`next DAZ`)** | **`0.9320` / `0.7489`** | `0.9344` / `0.7518` | **FM-65M leads continuous forecasting** |
-| **Zero-Shot ZAF Limpopo MDAT (`n=1,095`)** | **`0.7542`** *(Transformer only)* · `0.9962` *(w/ mono skip)* | n/a | Genuine cross-instrument transfer (`dev_delay` held out of Stage 1) |
+| **Zero-Shot ZAF Limpopo MDAT (`n=1,095`)** | **`0.7542`** *(Transformer only)* · `0.9962` *(tautological mono skip)* | n/a | `0.7542` is the valid cross-instrument transfer metric |
 
 <p align="center">
   <img src="docs/assets/smile-fm-stage1-curves.png" alt="SMILE-FM-65M Stage 1 Pretraining Curves on NVIDIA L4 GPU" width="49%"/>
-  <img src="docs/assets/smile-fm-stage2-eval.png" alt="SMILE-FM-65M vs Shipped 627 KB Edge GBDT Student" width="49%"/>
+  <img src="docs/assets/smile-fm-stage2-eval.png" alt="SMILE-FM-65M vs Shipped 627 KB Edge ONNX Ensemble" width="49%"/>
 </p>
+
+### Independent Generalization, Overfitting, Calibration & Distillation Audit
+
+All diagnostics below are computed directly on exported ONNX artifacts and held-out child splits (`backend/app/artifacts/model_diagnostics_report.json`) — zero cherry-picking:
+
+| Audit Check | Measured Result | Engineering Status / Takeaway |
+|---|---|---|
+| **Edge Student Overfitting (`Train → CV → Test`)** | `0.8029 → 0.8001 → 0.7974` (**`Δ = +0.0055`**) | Well-regularized; virtually zero overfitting (`label permutation = 0.5080`) |
+| **Edge `12–24m` Threshold Sensitivity (`n=840`)** | AUROC **`0.8274`** · `30.7%` sens @ `0.3408` → **`67.3%` sens (`83.5%` spec)** @ `0.1790` | Strong discrimination; pooled threshold under-calls lower-prevalence older toddlers |
+| **`ZAF` Longitudinal Ceiling (`n=527`)** | Mean horizon **`14.40 mo`** · `r = 0.1024` (`res_language` 100% missing) | Domain & horizon mismatch explains lower `ZAF` LOCO vs `NLD` (`3.53 mo`, `r = 0.4125`) |
+| **`SMILE-FM-65M` Stage 1 Convergence** | Best val **`-1.5148` at Ep 11** (`+0.0002` mild inflection at Ep 12) | `80.52%` macro tables / `19.48%` child rows; child-grouped split & seeded eval masking added for next GPU run |
+| **Causal Country-Shortcut Probe (`NLD → COL`, `n=1,220`)** | Mean logit **`-2.9129`** (`23.94% → 7.68%` predicted risk) | 5 country-context epi tokens stripped from Stage 2 fine-tuning & live teacher calls |
+| **Post-INT8 Split Recalibration (`cal_va`)** | ECE **`0.0436 → 0.0348`** · class-0 cov **`89.68% → 90.56%`** (all **`90.70%`**) | Live INT8 loader updated to split Platt + Vovk finite-sample conformal quantiles |
+| **Strict Zero-Overlap Hybrid Blend (`n=208`)** | `80%` Edge + `20%` FM: **`0.7745` AUROC / `0.4865` AUPRC / `0.1502` Brier** | Beats solo Edge (`0.7684 / 0.4820 / 0.1517`) on strictly disjoint test intersection |
+| **De-Biased No-Epi KD → 11-Feat Monotone GBDT** | Pooled **`0.7593 → 0.7727`** · Within-`NLD` **`0.7309 → 0.7466`** · AUPRC **`0.4385 → 0.4647`** | Transfers cross-instrument priors without copying country-level shortcuts |
 
 ### Exact Parameter Breakdown (`foundation_model_spec.json`)
 
@@ -83,7 +96,7 @@
 
 | Source | Scope / Agency | Records | Avg Tokens | License | DOI / Source |
 |---|---|---:|---:|---|---|
-| `childdevdata_v1.1` | 8 countries (WHO GSED items, 10 cohorts) | 28,465 | 22.09 | CC BY 4.0 | `10.5281/zenodo.4700229` |
+| `childdevdata` | 8 countries (WHO GSED items, 10 cohorts) | 28,465 | 22.09 | CC BY 4.0 | `10.5281/zenodo.4700229` |
 | `cdc_nhanes_2011_2023` | USA (CDC, 5 cycles, anthropometry + Hb) | 18,549 | 12.38 | US Public Domain | `wwwn.cdc.gov/nchs/nhanes/` |
 | `zenodo_drc_dhs_2023_24` | COD (DHS 2023–24 child malnutrition) | 10,745 | 14.50 | CC BY 4.0 | `10.5281/zenodo.23866748` |
 | `zenodo_chn_qinghai_yyb` | CHN (Qinghai 6–23m anemia & stunting) | 8,421 | 10.98 | CC0 | `10.5281/zenodo.5023569` |
@@ -101,7 +114,7 @@
 
 ---
 
-## 🏗️ System Architecture
+## System Architecture
 
 <p align="center">
   <img src="docs/assets/smile-architecture.png" alt="SMILE 5-Layer Clinical AI and Interoperability Architecture" width="100%"/>
@@ -119,25 +132,27 @@ flowchart LR
     E -- "Off or shadow mode" --> F["Deterministic Rule Triage"]
     E -- "Active" --> G["Stacked Monotone ONNX Ensemble (3 Heads)"]
     G --> H{"Mondrian 90% Conformal Set"}
-    H -- "Ambiguous (size != 1)" --> S["Needs Specialist Review (Abstain)"]
-    H -- "p_cal >= 0.3408" --> R
-    H -- "Low / Moderate Risk" --> M["Typical or Monitor"]
+    H -- "p_cal >= 0.3408 or high-only" --> R
+    H -- "Abstained in [0.1790, 0.3408)" --> S["Needs Specialist Review"]
+    H -- "Non-abstained >= 0.1790 or typical-abstained" --> W["Monitor (Follow-up)"]
+    H -- "Low Risk" --> M["Typical"]
     R --> N["CarePlan + FHIR R4 + SHA-256 Audit"]
     S --> N
+    W --> N
     M --> N
     F --> N
 ```
 
 ---
 
-## 📊 Verified Scientific Evidence (All Metrics Reproducible from Disk)
+## Verified Scientific Evidence (All Metrics Reproducible from Disk)
 
-### Study 1 (Paper A) — Legacy Synthetic Hackathon Dataset Forensic Leakage Audit
+### Study 1 — Legacy Synthetic Hackathon Dataset Forensic Leakage Audit
 `dataset/ECD Data sets.xlsx` is preserved **strictly for reproducing this leakage audit** and is never used for training clinical models.
 
 | Audit Check | Measured Finding |
 |---|---|
-| Actual rows vs v1 paper claim | **1,000 rows** (vs 2,000 claimed; `Low: 713 / Medium: 279 / High: 8`) |
+| Actual rows vs legacy paper claim | **1,000 rows** (vs 2,000 claimed; `Low: 713 / Medium: 279 / High: 8`) |
 | Exact deterministic target formula match | **1,000 / 1,000 (100.0%)** |
 | `age_months` vs `dob` Pearson correlation | **`r = 0.0054`** (uncorrelated synthetic columns) |
 | Cross-sheet `autism_risk` disagreement | **`38.6%`** |
@@ -151,8 +166,8 @@ flowchart LR
 
 ---
 
-### Study 2 (Paper B) — Shipped Edge Student Benchmark (`627 KB` ONNX)
-Trained strictly on open **`childdevdata` v1.1.0** (CC BY 4.0, DOI `10.5281/zenodo.4700229`): **28,465 visits, 10,831 children, 8 countries** (`CHL`, `CHN`, `COL`, `ECU`, `JAM`, `MDG`, `NLD`, `ZAF`), yielding **13,746 prospective longitudinal pairs** across **3,445 children and 4 countries** (`COL: 591`, `JAM: 446`, `NLD: 12,182`, `ZAF: 527`). Vectorized vs scalar EAP max difference: **`0.000000`**.
+### Study 2 — Shipped Edge Student Benchmark (`627 KB` ONNX)
+Trained strictly on open **`childdevdata`** (CC BY 4.0, DOI `10.5281/zenodo.4700229`): **28,465 visits, 10,831 children, 8 countries** (`CHL`, `CHN`, `COL`, `ECU`, `JAM`, `MDG`, `NLD`, `ZAF`), yielding **13,746 prospective longitudinal pairs** across **3,445 children and 4 countries** (`COL: 591`, `JAM: 446`, `NLD: 12,182`, `ZAF: 527`). Vectorized vs scalar EAP max difference: **`0.000000`**.
 
 > **Shortcut Discovery:** Our naive 19-feature ablation suffered severe cohort-shortcut collapse under Leave-One-Country-Out validation (**pooled AUROC `0.5284`**, `NLD 0.4980`). Removing 8 protocol-shortcut columns (`horizon_months`, `gagebrth_days_imputed`, `gagebrth_missing`, `current_d`, `current_sem`, `n_items`, `pass_proportion`, `has_prior_visit`), applying neutral defaults (`0.0`), country-balanced sample weights, and monotonicity constraints recovered genuine cross-country signal.
 
@@ -176,7 +191,7 @@ Trained strictly on open **`childdevdata` v1.1.0** (CC BY 4.0, DOI `10.5281/zeno
 
 ---
 
-### Study 3 (Paper C) — WHO GSED Short Form (`gs1`) Adaptive Testing (CAT) Simulation
+### Study 3 — WHO GSED Short Form (`gs1`) Adaptive Testing (CAT) Simulation
 Simulated across `n = 400` multi-country children and all `136` calibrated `gs1` items (`gsed2510`):
 
 | Strategy | Mean Items | Items Saved | Pearson *r* vs Full 136 | RMSE (D-score pts) |
@@ -188,16 +203,16 @@ Simulated across `n = 400` multi-country children and all `136` calibrated `gs1`
 
 ---
 
-## 🚀 Google Colab L4 GPU Training Tracks
+## Google Colab L4 GPU Training Tracks
 
 | Track | Model | Notebook | Status & Drive Artifacts |
 |---|---|---|---|
-| **Foundation Model** | **`SMILE-FM-65M`** (`65.012M` active params, 15 sources / `363,399` rows) | [`SMILE_Colab_L4_Foundation_65M.ipynb`](notebooks/SMILE_Colab_L4_Foundation_65M.ipynb) · [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/drive/1M8MP8fAmv6BSAYWIkVlqovGU1jiU2pN5) | **Verified on L4 (`0.7754` Macro LOCO · `0.7542` Zero-Shot ZAF MDAT)** · [Drive `SMILE_FM_65M`](https://drive.google.com/drive/folders/1OkJRUvM7PjWPNxnXVPi8IxvXbEHThpZW) |
+| **Foundation Model** | **`SMILE-FM-65M`** (`65.012M` active params, 15 sources / `363,399` rows) | [`SMILE_Colab_L4_Foundation_65M.ipynb`](notebooks/SMILE_Colab_L4_Foundation_65M.ipynb) · [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/drive/1M8MP8fAmv6BSAYWIkVlqovGU1jiU2pN5) | **Trained & Audited (`0.7754` Macro LOCO · `0.7542` ZAF MDAT · post-INT8 ECE `0.0348`)** · [Drive `SMILE_FM_65M`](https://drive.google.com/drive/folders/1OkJRUvM7PjWPNxnXVPi8IxvXbEHThpZW) |
 | **GBDT / Tabular Benchmark** | CatBoost / LightGBM / CUDA XGBoost (`13,746` pairs) | [`SMILE_Colab_L4_SOTA_Training.ipynb`](notebooks/SMILE_Colab_L4_SOTA_Training.ipynb) · [Drive Copy](https://colab.research.google.com/drive/1xbP6H3rc7Z7Y7C_CqGYqRuuMEsPz9ev8) | Verified on L4 (`catboost_monotone` macro LOCO **`0.7688`**) |
 
 ---
 
-## ⚡ Quickstart
+## Quickstart
 
 ### Option A — Local Development
 ```bash
@@ -212,16 +227,15 @@ pip install --no-build-isolation --no-deps -e packages/smile-core
 pip install --index-url https://download.pytorch.org/whl/cpu torch onnx
 
 # 3. Verify test suite (smile-core + backend E2E + security + foundation model)
-PYTHONPATH=backend pytest -v
+PYTHONPATH=backend pytest packages/smile-core/tests backend/tests -v
 
 # 4. Run API server (SQLite WAL seeded automatically in dev)
 cp .env.example .env
 PYTHONPATH=backend uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000
 
 # 5. Run React PWA in a second terminal
-cd frontend
-npm install
-npm run dev   # http://127.0.0.1:5173
+npm --prefix frontend install
+npm --prefix frontend run dev   # http://127.0.0.1:5173
 ```
 
 ### Option B — Docker Compose (PostgreSQL 16 + FastAPI + Nginx PWA)
@@ -230,56 +244,57 @@ cp .env.example .env   # set a 32+ char SMILE_SECRET_KEY in production!
 docker compose up --build
 ```
 
-### Demo Accounts (disabled automatically when `SMILE_ENV=production` & `SMILE_DEMO_ENABLED=false`)
-- **Password:** `Smile2Demo!2026`
+### Demo Accounts (disabled automatically when `SMILE_ENV=production` & `SMILE_SEED_DEMO=false`)
+- **Password:** `SmileDemo!2026`
 - **Personas:** `chw_demo` (India · offline visits & CAT), `parent_demo` (Kenya · passport & Co-Pilot), `clinician_demo` (Global · outcomes & FHIR), `supervisor_demo` (Global · equity & benchmarks), `admin`.
 
 ### Reproducing the Research & Foundation Model Pipelines
 ```bash
-python research/global_model/download_data.py                # Fetches D-score, WHO LMS, childdevdata (CC BY 4.0)
-python research/audit/run_leakage_audit.py                   # Study 1 leakage waterfall
-python research/global_model/harmonize.py                    # Harmonizes 28,465 visits & 13,746 pairs
-python research/global_model/train_trajectories.py           # Global D-score centiles (0–48 mo)
-python research/global_model/simulate_cat.py                 # Study 3 CAT simulation
-python research/global_model/train_prognostic.py             # Study 2 6-model ladder + 627 KB ONNX heads
-python -m research.foundation_model.build_foundation_corpus  # Builds 363,399-row 15-source corpus NPZs
-python -m research.foundation_model.model_50m                # Writes SMILE-FM-65M parameter spec JSON
+python research/global_model/download_data.py                        # Fetches D-score, WHO LMS, childdevdata (CC BY 4.0)
+python research/audit/run_leakage_audit.py                           # Study 1 leakage waterfall
+python research/global_model/harmonize.py                            # Harmonizes 28,465 visits & 13,746 pairs
+python research/global_model/train_trajectories.py                   # Global D-score centiles (0–48 mo)
+python research/global_model/simulate_cat.py                         # Study 3 CAT simulation
+python research/global_model/train_prognostic.py                     # Study 2 6-model ladder + 627 KB ONNX heads
+python -m research.foundation_model.build_foundation_corpus          # Builds 363,399-row 15-source corpus NPZs
+python -m research.foundation_model.model_50m                        # Writes SMILE-FM-65M parameter spec JSON
+python -m research.foundation_model.run_diagnostics_and_distillation # Post-INT8 recalibration, overfitting, shortcut & KD audit
 ```
 
 ---
 
-## 🔒 Security & Privacy Architecture
+## Security & Privacy Architecture
 - **Password Storage:** Argon2id (`memory_cost=64 MiB`, `time_cost=3`, `parallelism=4`) with automatic login-time rehash and 4-rule strength enforcement.
-- **Session Lifecycle:** Short-lived JWT access tokens (`30 min`, `iss="smile-api"`), rotating `7 d` refresh tokens, single-use revocation on `/refresh`, immediate JTI revocation on `/logout`, and silent frontend refresh interceptor.
-- **Abuse & Production Safety:** 5 failed logins trigger a `15 min` lockout (`HTTP 429`) logged to the audit ledger. Production refuses to boot without a `≥32`-character `SMILE_SECRET_KEY`.
+- **Session Lifecycle:** Short-lived JWT access tokens (`30 min`, `iss="smile-api"`), rotating `7 d` refresh tokens, single-use revocation on `/api/auth/refresh`, immediate JTI revocation on `/api/auth/logout` (works even if the access token expired), `pwd_ts` invalidation on password change, and silent frontend refresh interceptor.
+- **Abuse & Production Safety:** 5 failed logins trigger a `15 min` lockout (`HTTP 429`) logged to the audit ledger. Privileged self-registration is blocked (`403`). Production refuses to boot without a `≥32`-character `SMILE_SECRET_KEY`.
 - **Browser Headers:** `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, and `Cache-Control: no-store` on `/api/` & `/fhir/`.
-- **Child Data Privacy:** Tiered revocable parental consent (DPDP §9 / GDPR Art. 8–9), zero raw video storage, no national IDs, `k ≥ 5` DHIS2 suppression, and live tamper detection at `GET /api/v2/audit/verify`.
+- **Child Data Privacy:** Tiered revocable parental consent (DPDP §9 / GDPR Art. 8–9) enforced on pose evaluation, referrals, and FHIR `$everything`; zero raw video storage; no national IDs; `k ≥ 5` + complementary DHIS2 suppression; live tamper detection at `GET /api/audit/verify`.
 
 ---
 
-## 🗺️ Project Roadmap
+## Project Roadmap
 
 - [x] **Phase 0 — Forensic Audit & Global Re-Architecture**
   - [x] Reproduce Study 1 leakage audit on legacy synthetic workbook (`1000/1000` formula match)
-  - [x] Archive legacy hackathon codebase under branch `legacy/v1-hackathon` (`v1.0.0-legacy`)
+  - [x] Archive legacy regional hackathon prototype separately for transparency and audit reproducibility
 - [x] **Phase 1 — Global Psychometric & Growth Core (`smile-core`)**
-  - [x] Exact `D-score/dscore` v2.1.0 parity, WHO 2006 LMS growth, preterm corrected age
+  - [x] Exact `D-score/dscore` parity across 0–72 months, WHO 2006 LMS growth, preterm corrected age, finite/NaN guards
   - [x] M-CHAT-R, WHO 6 motor windows, PHQ-2, non-overridable red flags, domain-balanced CAT
 - [x] **Phase 2 — Multi-Country ML, Multi-Head ONNX & Colab L4 GBDT Track**
-  - [x] Harmonize 28,465 visits / 8 countries (`childdevdata` v1.1.0)
+  - [x] Harmonize 28,465 visits / 8 countries (`childdevdata`)
   - [x] Eliminate 8 cohort-shortcut features; ship 6-model ladder + 3-head ONNX ensemble (627 KB CPU)
   - [x] Platt calibration, Mondrian 90% conformal abstention, TreeSHAP & fairness audit
   - [x] Complete Google Colab L4 GPU GBDT benchmark run (`catboost_monotone` macro LOCO `0.7688`)
 - [x] **Phase 3 — Hardened Backend, FHIR R4 & Offline-First 7-Language PWA**
-  - [x] FastAPI + Argon2id + JWT rotation/revocation + lockout + security headers + SHA-256 audit chain
-  - [x] HL7 FHIR R4 endpoints + `k ≥ 5` DHIS2 aggregate export + grounded RAG Co-Pilot
-  - [x] 7-language RTL PWA, IndexedDB offline outbox, Security & Password modal, multi-head AI cards, PDF passport
-  - [x] 30/30 automated tests passing + zero-warning production Vite build
+  - [x] FastAPI + Argon2id + JWT rotation/revocation/`pwd_ts` + lockout + RBAC ownership + SHA-256 audit chain
+  - [x] HL7 FHIR R4 endpoints + `k ≥ 5` complementary DHIS2 export + 7-language danger-sign RAG Co-Pilot
+  - [x] Warm Ivory & Espresso 7-language RTL PWA, IndexedDB age-centered offline outbox, Security modal, ML Audit dashboard, PDF passport
+  - [x] Blind blackbox software, security & ML generalization audits completed and remediated
 - [ ] **Phase 4 — `SMILE-FM-65M` Foundation Model & External Multi-Region Validation**
-  - [x] Assemble & verify **15-source, 363,399-record real open global corpus** (WHO GSED, CDC NHANES, 8 Zenodo LMIC cohorts, UNICEF SDMX, IFRC Red Cross, UN OCHA IPC, JME 2025)
-  - [x] Build, gradient-verify & INT8-ONNX-verify **`SMILE-FM-65M` (`65,012,060` active trainable parameters)** + pure-`onnxruntime` backend loader + Benchmarks UI card
-  - [x] Stage corpus & `SMILE_Colab_L4_Foundation_65M.ipynb` in Google Drive for one-click L4 GPU pretraining
-  - [x] Execute `SMILE-FM-65M` L4 GPU pretraining, fine-tuning, and genuine zero-shot ZAF Limpopo MDAT benchmark (`0.7754` Macro LOCO · `0.7542` zero-shot ZAF MDAT · `71.82 MB` INT8 ONNX)
+  - [x] Assemble & verify **15-source, 363,399-record real open global corpus**
+  - [x] Train, audit, post-INT8 recalibrate & deploy pure-`onnxruntime` **`SMILE-FM-65M` (`65,012,060` active trainable parameters)**
+  - [x] Run de-biased no-epi distillation (`0.7593 → 0.7727`) and strict zero-overlap hybrid blend evaluation
+  - [ ] Re-run GPU pretraining/fine-tuning with child-grouped Stage 1 split, stripped country tokens, and inverse-country weighting
   - [ ] File investigator DUAs for restricted microdata (UNICEF MICS6/7, DHS/NFHS-5, Young Lives, ClinEpiDB MAL-ED, WHO GSED validation data)
 - [ ] **Phase 5 — Prospective Field Pilot & Clinical Governance**
   - [ ] Prospective shadow-mode (`SMILE_AI_MODE=shadow`) pilot with Ethics/IRB approval
@@ -288,16 +303,16 @@ python -m research.foundation_model.model_50m                # Writes SMILE-FM-6
 
 ---
 
-## 📚 Documentation & Attribution
-- [`docs/MODEL_CARD.md`](docs/MODEL_CARD.md) — TRIPOD+AI Two-Tier Model Card (`SMILE-FM-65M` + `627 KB` Edge Student), calibration & fairness audit
+## Documentation & Attribution
+- [`docs/MODEL_CARD.md`](docs/MODEL_CARD.md) — TRIPOD+AI Two-Tier Model Card (`SMILE-FM-65M` + `627 KB` Edge Student), post-INT8 calibration, overfitting & fairness audit
 - [`docs/DATASHEET.md`](docs/DATASHEET.md) — Complete 15-source open corpus table (`363,399` real records), licenses & DOIs
 - [`docs/ECD_DAK_FHIR_IG.md`](docs/ECD_DAK_FHIR_IG.md) — ECD Digital Adaptation Kit decision table & HL7 FHIR R4 profile map
 - [`docs/ARCHITECTURE_AND_QMS.md`](docs/ARCHITECTURE_AND_QMS.md) — System design, privacy controls & ISO 14971 hazard matrix
 
-> **Data Attribution:** Uses `childdevdata` v1.1.0 (van Buuren et al., 2021, CC BY 4.0, DOI `10.5281/zenodo.4700229`), `D-score/dscore` v2.1.0 (Apache-2.0), WHO 2006 Child Growth Standards, CDC/NCHS NHANES (`2011–2023`, US Public Domain), UNICEF SDMX Nutrition & ECD (CC BY 4.0), UNICEF/WHO/WB JME 2025 (CC BY 4.0), IFRC Red Cross Global Appeals (HDX), UN OCHA HDX IPC Acute Malnutrition, and 8 Zenodo open LMIC cohorts.
+> **Data Attribution:** Uses `childdevdata` (van Buuren et al., 2021, CC BY 4.0, DOI `10.5281/zenodo.4700229`), `D-score/dscore` (Apache-2.0), WHO 2006 Child Growth Standards, CDC/NCHS NHANES (`2011–2023`, US Public Domain), UNICEF SDMX Nutrition & ECD (CC BY 4.0), UNICEF/WHO/WB JME 2025 (CC BY 4.0), IFRC Red Cross Global Appeals (HDX), UN OCHA HDX IPC Acute Malnutrition, and 8 Zenodo open LMIC cohorts.
 
 <details>
-<summary><b>Legacy Hackathon Prototype (v1) Notice</b></summary>
+<summary><b>Legacy Synthetic Hackathon Prototype Notice</b></summary>
 
-The original regional hackathon prototype is preserved untouched on branch [`legacy/v1-hackathon`](https://github.com/DuhItzAniket/SMILE/tree/legacy/v1-hackathon) (tag `v1.0.0-legacy`) for full historical transparency and reproducing Study 1's leakage audit. All reported legacy headline metrics are excluded from SMILE because the synthetic workbook embeds the label formula directly in its input columns.
+The original regional hackathon prototype is archived separately on GitHub for full historical transparency and reproducing Study 1's leakage audit. All reported legacy headline metrics are excluded from SMILE because the synthetic workbook embeds the label formula directly in its input columns.
 </details>

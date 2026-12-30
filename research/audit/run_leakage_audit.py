@@ -1,4 +1,4 @@
-"""Study 1 (Paper A): Reproducible Forensic Leakage Audit of the SMILE 1.0 Synthetic Benchmark.
+"""Study 1: Reproducible Forensic Leakage Audit of the Legacy Synthetic Benchmark.
 
 Audits dataset/ECD Data sets.xlsx and produces:
   - research/audit/artifacts/leakage_audit_report.json
@@ -122,7 +122,7 @@ def main() -> None:
     beh = sheets["Behaviour_Indicators"]
     out = sheets["Baseline_Risk_Output"].loc[:, ~sheets["Baseline_Risk_Output"].columns.str.startswith("Unnamed")]
 
-    # Merge exact same way as SMILE 1.0
+    # Merge exact same way as the legacy hackathon prototype
     df = reg.copy()
     for tbl in (dev_risk, neuro, nutr, env, assess, risk_cls, beh, out):
         df = df.merge(tbl, on="child_id", how="left", suffixes=("", "_rc"))
@@ -180,11 +180,11 @@ def main() -> None:
     drop_meta = ["child_id", "dob", "baseline_score", "baseline_category"]
     X_all = df.drop(columns=[c for c in drop_meta if c in df.columns]).copy()
 
-    # Stage 0: Full SMILE 1.0 leaky feature matrix
+    # Stage 0: Full legacy synthetic leaky feature matrix
     stage0 = _evaluate_stage(
         X_all,
         y,
-        "Stage 0: Full v1 features (with formula inputs)",
+        "Stage 0: Full legacy features (with formula inputs)",
         "Includes num_delays, domain delay flags, autism_risk, adhd_risk, behavior_risk — reproduces illusory v1 accuracy.",
     )
 
@@ -235,7 +235,7 @@ def main() -> None:
     pd.DataFrame(waterfall).to_csv(AUDIT_OUT / "leakage_waterfall.csv", index=False)
 
     report = {
-        "study": "Study 1 (Paper A): SMILE 1.0 Synthetic Benchmark Forensic Leakage Audit",
+        "study": "Study 1 (Paper A): Legacy Synthetic Hackathon Benchmark Forensic Leakage Audit",
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "dataset_path": "dataset/ECD Data sets.xlsx",
         "claimed_records_in_v1_paper": 2000,
@@ -260,7 +260,7 @@ def main() -> None:
         "single_feature_auc_med_high_vs_low": single_feature_auc,
         "leakage_waterfall": waterfall,
         "conclusion": (
-            "SMILE 1.0 headline accuracy (95-99%) is entirely explained by deterministic label leakage "
+            "Legacy synthetic prototype headline accuracy (95-99%) is entirely explained by deterministic label leakage "
             "from input columns embedded in the target formula. Once formula inputs are removed, "
             "discrimination collapses near chance, proving the synthetic dataset contains negligible "
             "real clinical signal and must never be used to train or validate clinical models."
@@ -271,7 +271,7 @@ def main() -> None:
     report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
     shutil.copyfile(report_path, BACKEND_ART / "leakage_audit_report.json")
 
-    print("=== SMILE 1.0 LEAKAGE AUDIT SUMMARY ===")
+    print("=== LEGACY SYNTHETIC LEAKAGE AUDIT SUMMARY ===")
     print(f"Records: {n_records} (claimed 2,000) | Unique children: {n_unique_children} | Classes: {class_counts}")
     print(f"Formula score match: {score_exact_match_count}/{n_records} ({score_exact_match_rate*100:.1f}%)")
     print(f"Formula category match: {cat_exact_match_count}/{n_records} ({cat_exact_match_rate*100:.1f}%)")

@@ -1,7 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="SMILE">
-  <rect width="64" height="64" rx="16" fill="#0f766e"/>
-  <path d="M 14 40 Q 32 54 50 40" fill="none" stroke="#99f6e4" stroke-width="3.5" stroke-linecap="round"/>
-  <path d="M 16 34 C 24 32, 32 24, 46 16" fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round"/>
-  <circle cx="46" cy="16" r="4" fill="#fef08a"/>
-  <text x="20" y="29" fill="#ffffff" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="18" font-weight="800">S</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="16" fill="#4A3322"/>
+  <rect x="4" y="4" width="56" height="56" rx="13" stroke="#D6C5AE" stroke-opacity="0.35" stroke-width="1.5"/>
+  <circle cx="22" cy="25" r="3.5" fill="#FFFDF9"/>
+  <circle cx="42" cy="25" r="3.5" fill="#FFFDF9"/>
+  <path d="M18 36C21.5 44 27 47.5 32 47.5C37 47.5 42.5 44 46 36" stroke="#E0A44E" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M32 13L34.2 17.6L39.2 18.3L35.6 21.8L36.5 26.8L32 24.4" stroke="#EBF4EF" stroke-width="0" fill="none"/>
 </svg>

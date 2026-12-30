@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.db.models import Assessment, Child, Consent, Referral, User
 from app.db.session import get_db
-from app.security.auth import get_current_user, record_audit_event, require_roles
+from app.security.auth import ensure_child_access, get_current_user, record_audit_event, require_child_consent, require_roles
 from app.services.fhir_mapper import (
     build_capability_statement,
     build_gsed_sf_questionnaire,
@@ -25,7 +25,10 @@ def fhir_metadata():
 
 @router.get("/Questionnaire/gsed-sf")
 def fhir_questionnaire_gsed_sf(key: str = Query(default="gsed2510")):
-    return build_gsed_sf_questionnaire(key=key)
+    try:
+        return build_gsed_sf_questionnaire(key=key)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.get("/Patient/{child_id}/$everything")
@@ -37,7 +40,8 @@ def fhir_patient_everything(
     child = db.get(Child, child_id)
     if child is None:
         raise HTTPException(status_code=404, detail="FHIR Patient not found")
-    consent = db.execute(select(Consent).where(Consent.child_id == child.id)).scalar_one_or_none()
+    ensure_child_access(user, child)
+    consent = require_child_consent(db, child.id, "scope_service")
     assessments = db.execute(
         select(Assessment).where(Assessment.child_id == child.id).order_by(Assessment.assessed_at.asc())
     ).scalars().all()
@@ -57,10 +61,16 @@ def fhir_bundle_ingest(
 ):
     if bundle.get("resourceType") != "Bundle":
         raise HTTPException(status_code=400, detail="Payload resourceType must be 'Bundle'")
-    entries = bundle.get("entry") or []
+    entries = bundle.get("entry")
+    if entries is None:
+        entries = []
+    if not isinstance(entries, list):
+        raise HTTPException(status_code=400, detail="Bundle 'entry' must be a JSON array")
     summary = []
-    for ent in entries:
-        res = ent.get("resource") or {}
+    for idx, ent in enumerate(entries):
+        if not isinstance(ent, dict) or not isinstance(ent.get("resource"), dict):
+            raise HTTPException(status_code=400, detail=f"Bundle entry[{idx}] must contain a 'resource' object")
+        res = ent["resource"]
         summary.append({"resourceType": res.get("resourceType"), "status": "200 OK (validated)"})
     record_audit_event(db, user, "fhir.bundle_received", "fhir_bundle", bundle.get("id"), {"entries": len(entries)})
     db.commit()

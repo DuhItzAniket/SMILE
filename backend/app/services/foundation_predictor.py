@@ -50,7 +50,7 @@ class FoundationOnnxPredictor:
         self.mondrian_q0 = float(cal.get("mondrian_q0", 0.5))
         self.mondrian_q1 = float(cal.get("mondrian_q1", 0.5))
 
-        self.model_version = str(self.spec.get("model_version", "smile-fm-65m-v1.0.0"))
+        self.model_version = str(self.spec.get("model_version", "smile-fm-65m"))
         self.total_parameters = int(self.spec.get("total_parameters", 65_012_060))
         self.max_seq_len = int((self.spec.get("config") or {}).get("max_seq_len", 32))
         self.session = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])
@@ -87,6 +87,88 @@ class FoundationOnnxPredictor:
             "trajectory_pred": np.asarray(traj_pred, dtype=np.float64),
             "malnutrition_probs": expit(np.asarray(malnut_logits, dtype=np.float64)),
         }
+
+
+# Exact token ID & modality ID mapping matching research/foundation_model/schema.py
+# Kept inline so Docker runtime has zero dependency on research/.
+_CLINICAL_TOKEN_MAP: dict[str, tuple[int, int]] = {
+    "age_months": (1, 1),
+    "sex_male": (3, 1),
+    "is_preterm": (4, 1),
+    "current_daz": (57, 4),
+    "current_daz_corrected": (58, 4),
+    "res_language": (59, 4),
+    "res_fine_motor": (60, 4),
+    "res_gross_motor": (61, 4),
+    "res_social_cognitive": (62, 4),
+    "daz_slope_per_year": (63, 4),
+    "min_historical_daz": (64, 4),
+}
+
+
+def predict_clinical_visit_with_foundation(features: dict) -> dict | None:
+    """Run de-biased (no country/epi context tokens) SMILE-FM-65M inference for a single clinical visit."""
+    pred = get_foundation_predictor()
+    if pred is None:
+        return None
+    try:
+        seq_len = pred.max_seq_len
+        tids = np.zeros((1, seq_len), dtype=np.int64)
+        vals = np.zeros((1, seq_len), dtype=np.float32)
+        mods = np.zeros((1, seq_len), dtype=np.int64)
+        msk = np.zeros((1, seq_len), dtype=bool)
+
+        def _num(k: str) -> float | None:
+            v = features.get(k)
+            if v is None:
+                return None
+            try:
+                f = float(v)
+                return f if np.isfinite(f) else None
+            except (TypeError, ValueError):
+                return None
+
+        j = 0
+        for key, (tid, mid) in _CLINICAL_TOKEN_MAP.items():
+            v = _num(key)
+            if v is None or j >= seq_len:
+                continue
+            tids[0, j] = tid
+            vals[0, j] = v
+            mods[0, j] = mid
+            msk[0, j] = True
+            j += 1
+
+        if j == 0:
+            return None
+
+        daz_c = _num("current_daz_corrected") or 0.0
+        min_d = _num("min_historical_daz")
+        min_d = daz_c if min_d is None else min_d
+        mono = np.array(
+            [[
+                -daz_c,
+                -min_d,
+                _num("is_preterm") or 0.0,
+                -(_num("res_language") or 0.0),
+                -(_num("res_gross_motor") or 0.0),
+                -(_num("res_fine_motor") or 0.0),
+                -(_num("res_social_cognitive") or 0.0),
+                -(_num("daz_slope_per_year") or 0.0),
+            ]],
+            dtype=np.float32,
+        )
+        out = pred.predict_batch(tids, vals, mods, msk, mono)
+        return {
+            "model_version": pred.model_version,
+            "at_risk_prob_calibrated": round(float(out["at_risk_prob_calibrated"][0]), 4),
+            "severe_prob": round(float(out["severe_prob"][0]), 4),
+            "predicted_next_daz": round(float(out["trajectory_pred"][0, 0]), 3),
+            "conformal_abstained": bool(out["conformal_abstain"][0]),
+            "debiased_no_epi": True,
+        }
+    except Exception:
+        return None
 
 
 @lru_cache(maxsize=1)

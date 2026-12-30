@@ -17,7 +17,13 @@ DANGER_SIGN_RULES: list[dict] = [
     {
         "code": "IMCI_GENERAL_DANGER",
         "pattern": re.compile(
-            r"\b(convuls|seizure|fitting|fits|lethargic|unconscious|won'?t wake|not waking|cannot drink|unable to drink|cannot breastfeed|vomits everything|stiff neck|bulging fontanelle)\b",
+            r"(?:\b(?:convuls\w*|seizures?|fitting|fits|lethargic|unconscious|won'?t wake|not waking|cannot drink|unable to drink|cannot breastfeed|vomits everything|stiff neck|bulging fontanelle|"
+            r"convulsi[oó]n(?:es)?|let[aá]rgic[oa]|inconsciente|no despierta|no puede beber|no puede mamar|vomita todo|"
+            r"l[eé]thargique|inconscient|ne se r[eé]veille pas|ne peut pas boire|vomit tout|"
+            r"degedege|kupoteza fahamu|haamki|hawezi kunywa|hawezi kunyonya|anatapika kila kitu)\b|"
+            r"تشنج|تشنجات|صرع|فاقد الوعي|لا يستيقظ|خمول شديد|لا يستطيع الشرب|لا يرضع|يتقيأ كل|"
+            r"दौरे|दौरा|बेहोश|सुस्त|पी नहीं पा|स्तनपान नहीं|सब कुछ उल्टी|"
+            r"మూర్ఛ|అపస్మారక|నిద్ర లేవడం లేదు|తాగలేకపో|పాలు తాగడం లేదు|వాంతులు)",
             re.IGNORECASE,
         ),
         "urgency": "immediate_emergency",
@@ -28,7 +34,13 @@ DANGER_SIGN_RULES: list[dict] = [
     {
         "code": "IMCI_RESPIRATORY_DISTRESS",
         "pattern": re.compile(
-            r"\b(fast breathing|chest indrawing|blue lips|cyanosis|difficulty breathing|can'?t breathe|gasping|stridor)\b",
+            r"(?:\b(?:fast breathing|chest indrawing|blue lips|cyanosis|difficulty breathing|can'?t breathe|gasping|stridor|"
+            r"dificultad para respirar|labios azules|cianosis|respiraci[oó]n r[aá]pida|tiraje|"
+            r"difficult[eé] [aà] respirer|l[eè]vres bleues|cyanose|respiration rapide|"
+            r"kupumua kwa shida|midomo ya bluu|kupumua haraka|mbavu kuingia)\b|"
+            r"صعوبة في التنفس|ضيق تنفس|شفاه زرقاء|تنفس سريع|"
+            r"सांस लेने में तकलीफ|सांस फूल|तेज सांस|नीले होंठ|पसली चल|"
+            r"శ్వాస తీసుకోవడంలో ఇబ్బంది|శ్వాస ఆడటం లేదు|నీలి పెదవులు|వేగంగా శ్వాస)",
             re.IGNORECASE,
         ),
         "urgency": "immediate_emergency",
@@ -39,7 +51,13 @@ DANGER_SIGN_RULES: list[dict] = [
     {
         "code": "ACUTE_REGRESSION",
         "pattern": re.compile(
-            r"\b(lost skill|loss of skill|stopped talking|stopped walking|regression|used to say words|lost eye contact|suddenly stopped)\b",
+            r"(?:\b(?:lost skills?|loss of skills?|stopped talking|stopped walking|regression|used to say words|lost eye contact|suddenly stopped|"
+            r"regresi[oó]n|dej[oó] de hablar|dej[oó] de caminar|perdi[oó] habilidades|"
+            r"r[eé]gression|ne parle plus|ne marche plus|perdu des comp[eé]tences|"
+            r"ameacha kuongea|ameacha kutembea|kupoteza uwezo)\b|"
+            r"تراجع في النمو|توقف عن الكلام|توقف عن المشي|فقد المهارات|"
+            r"बोलना बंद|चलना बंद|सीखा हुआ भूल|"
+            r"మాట్లాడటం మానే|నడవడం మానే|నేర్చుకున్నవి మర్చి)",
             re.IGNORECASE,
         ),
         "urgency": "urgent_48h",
@@ -50,7 +68,13 @@ DANGER_SIGN_RULES: list[dict] = [
     {
         "code": "SAM_EDEMA_ALERT",
         "pattern": re.compile(
-            r"\b(bilateral edema|swollen feet|pitting edema|kwashiorkor|severely wasted|muac\s*<?\s*11|rib[s]? showing)\b",
+            r"(?:\b(?:bilateral edema|swollen feet|pitting edema|kwashiorkor|severely wasted|muac\s*<?\s*11|rib[s]? showing|"
+            r"edema bilateral|pies hinchados|desnutrici[oó]n aguda severa|"
+            r"oed[eè]me|pieds enfl[eé]s|malnutrition aigu[eë] s[eé]v[eè]re|"
+            r"uvimbe wa miguu|utapiamlo mkali)\b|"
+            r"وذمة|تورم القدمين|سوء تغذية حاد|"
+            r"पैरों में सूजन|गंभीर कुपोषण|"
+            r"పాదాల వాపు|తీవ్ర పోషకాహార లోపం)",
             re.IGNORECASE,
         ),
         "urgency": "urgent_48h",
@@ -61,7 +85,13 @@ DANGER_SIGN_RULES: list[dict] = [
     {
         "code": "CAREGIVER_CRISIS",
         "pattern": re.compile(
-            r"\b(hurt myself|self[- ]harm|kill myself|suicid|can'?t go on|want to die|harm the baby|hurt the baby)\b",
+            r"(?:\b(?:hurt myself|self[- ]harm|kill myself|suicid\w*|can'?t go on|want to die|harm the baby|hurt the baby|"
+            r"hacerme da[nñ]o|quitarme la vida|da[nñ]ar al beb[eé]|"
+            r"me faire du mal|faire du mal au b[eé]b[eé]|"
+            r"kujiua|kujidhuru|kumdhuru mtoto)\b|"
+            r"انتحار|أؤذي نفسي|إيذاء نفسي|أؤذي الطفل|"
+            r"आत्महत्या|खुद को नुकसान|बच्चे को नुकसान|"
+            r"ఆత్మహత్య|నాకు హాని|బిడ్డకు హాని)",
             re.IGNORECASE,
         ),
         "urgency": "immediate_emergency",

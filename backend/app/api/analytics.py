@@ -12,10 +12,10 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.db.models import Assessment, Child, Referral, User
 from app.db.session import get_db
-from app.security.auth import get_current_user, verify_audit_chain
+from app.security.auth import get_current_user, require_roles, verify_audit_chain
 from app.services.fhir_mapper import build_dhis2_aggregate_export
 
-router = APIRouter(prefix="/api/v2/analytics", tags=["Analytics"])
+router = APIRouter(prefix="/api/analytics", tags=["Analytics"])
 
 
 def _load_json_artifact(name: str) -> dict | None:
@@ -58,19 +58,24 @@ def analytics_summary(
     support_within_90 = 0
     overdue_45 = 0
     funnel = {"created": 0, "scheduled": 0, "attended": 0, "evaluated": 0, "support_started": 0, "closed": 0, "lost_to_followup": 0}
+    from datetime import datetime, timezone
+
+    def _to_utc(dt):
+        return dt.astimezone(timezone.utc) if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
+
+    now_utc = datetime.now(timezone.utc)
     for r in referrals:
         funnel[r.status] = funnel.get(r.status, 0) + 1
+        created_utc = _to_utc(r.created_at)
         if r.evaluation_completed_at:
-            days = (r.evaluation_completed_at.replace(tzinfo=None) - r.created_at.replace(tzinfo=None)).days
+            days = (_to_utc(r.evaluation_completed_at) - created_utc).days
             if days <= 45:
                 eval_within_45 += 1
         else:
-            from datetime import datetime, timezone
-
-            if (datetime.now(timezone.utc).replace(tzinfo=None) - r.created_at.replace(tzinfo=None)).days > 45:
+            if (now_utc - created_utc).days > 45:
                 overdue_45 += 1
         if r.support_started_at:
-            days_s = (r.support_started_at.replace(tzinfo=None) - r.created_at.replace(tzinfo=None)).days
+            days_s = (_to_utc(r.support_started_at) - created_utc).days
             if days_s <= 90:
                 support_within_90 += 1
 
@@ -128,14 +133,15 @@ def research_benchmarks(_user: User = Depends(get_current_user)):
         "foundation_corpus_summary": _load_json_artifact("foundation_corpus_summary.json"),
         "foundation_model_spec": _load_json_artifact("foundation_model_spec.json"),
         "foundation_l4_results": _load_json_artifact("foundation_l4_results.json"),
+        "model_diagnostics_report": _load_json_artifact("model_diagnostics_report.json"),
     }
 
 
 @router.get("/dhis2-export")
 def dhis2_export(
-    k_min: int = Query(default=5, ge=2, le=50),
+    k_min: int = Query(default=5, ge=5, le=50),
     db: Session = Depends(get_db),
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_roles("chw", "clinician", "supervisor")),
 ):
     children = db.execute(select(Child)).scalars().all()
     assessments = db.execute(select(Assessment)).scalars().all()

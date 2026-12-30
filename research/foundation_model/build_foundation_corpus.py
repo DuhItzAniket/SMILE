@@ -1024,38 +1024,42 @@ def _build_longitudinal_finetune(ctx: dict[str, dict[str, float]]) -> dict[str, 
 
     for i, rec in enumerate(lt.to_dict("records")):
         cc = str(rec["country"]).upper()
-        c_ctx = ctx.get(cc, {})
         daz_c = _safe_float(rec.get("current_daz_corrected")) or 0.0
         min_d = _safe_float(rec.get("min_historical_daz"))
         min_d = daz_c if min_d is None else min_d
         pre = _safe_float(rec.get("is_preterm")) or 0.0
-        rl = _safe_float(rec.get("res_language")) or 0.0
-        rg = _safe_float(rec.get("res_gross_motor")) or 0.0
-        rf = _safe_float(rec.get("res_fine_motor")) or 0.0
-        rs = _safe_float(rec.get("res_social_cognitive")) or 0.0
-        sl = _safe_float(rec.get("daz_slope_per_year")) or 0.0
+        rl_raw = _safe_float(rec.get("res_language"))
+        rg_raw = _safe_float(rec.get("res_gross_motor"))
+        rf_raw = _safe_float(rec.get("res_fine_motor"))
+        rs_raw = _safe_float(rec.get("res_social_cognitive"))
+        sl_raw = _safe_float(rec.get("daz_slope_per_year"))
 
-        # Non-negative monotonic safety skip inputs (higher => higher risk)
-        mono_arr[i] = np.array([-daz_c, -min_d, pre, -rl, -rg, -rf, -rs, -sl], dtype=np.float32)
+        # Non-negative monotonic safety skip inputs (higher => higher risk; neutral 0.0 when missing)
+        mono_arr[i] = np.array([
+            -daz_c,
+            -min_d,
+            pre,
+            -(rl_raw or 0.0),
+            -(rg_raw or 0.0),
+            -(rf_raw or 0.0),
+            -(rs_raw or 0.0),
+            -(sl_raw or 0.0),
+        ], dtype=np.float32)
 
-        # Protocol-free clinical tokens + country epidemiological priors (no country ID shortcut leaks!)
+        # Strictly protocol-free clinical tokens — omit country-level unicef_*/ifrc_* tokens
+        # (which create a seq_len=13 vs 16 bijection with NLD) and leave missing residuals unmasked.
         feat_dict: dict[str, float | None] = {
             "age_months": _safe_float(rec.get("age_months")),
             "sex_male": _safe_float(rec.get("sex_male")),
             "is_preterm": pre,
             "daz": _safe_float(rec.get("current_daz")),
             "daz_corrected": daz_c,
-            "res_language": rl,
-            "res_fine_motor": rf,
-            "res_gross_motor": rg,
-            "res_social_cognitive": rs,
-            "daz_slope_per_year": sl,
+            "res_language": rl_raw,
+            "res_fine_motor": rf_raw,
+            "res_gross_motor": rg_raw,
+            "res_social_cognitive": rs_raw,
+            "daz_slope_per_year": sl_raw,
             "min_historical_daz": min_d,
-            "unicef_stunting_pct": c_ctx.get("unicef_stunting_pct"),
-            "unicef_wasting_pct": c_ctx.get("unicef_wasting_pct"),
-            "unicef_ecdi_on_track_pct": c_ctx.get("unicef_ecdi_on_track_pct"),
-            "ifrc_severity_level": c_ctx.get("ifrc_severity_level"),
-            "ifrc_appeal_count_log10": c_ctx.get("ifrc_appeal_count_log10"),
         }
         pairs = _kv(feat_dict, country=None)
         for j, (tid, v) in enumerate(pairs[:MAX_SEQ_LEN]):

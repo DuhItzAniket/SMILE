@@ -36,7 +36,7 @@ def create_app() -> FastAPI:
             "offline-first early childhood development (0–72 mo) platform with WHO GSED D-score/DAZ, "
             "multi-head stacked monotone ONNX ensemble, and Mondrian conformal abstention."
         ),
-        version="2.0.0",
+        version="current",
         lifespan=lifespan,
     )
 
@@ -76,7 +76,6 @@ def create_app() -> FastAPI:
     def root():
         return {
             "service": "SMILE API",
-            "version": "2.0.0",
             "docs": "/docs",
             "fhir_metadata": "/fhir/R4/metadata",
         }
@@ -86,11 +85,10 @@ def create_app() -> FastAPI:
         pred = get_predictor()
         return {
             "status": "healthy",
-            "version": "2.0.0",
             "ai_mode": settings.ai_mode,
             "onnx_model_loaded": pred is not None,
             "model_version": pred.model_version if pred else None,
-            "ensemble_members": [n for n, _, _, _ in pred.members] if pred else [],
+            "ensemble_members": [n for n, _, _, _, _ in pred.members] if pred else [],
             **get_foundation_status(),
         }
 

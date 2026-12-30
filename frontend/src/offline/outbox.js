@@ -1,6 +1,6 @@
 /**
  * Lightweight IndexedDB offline store & outbox queue for SMILE.
- * Caches children, catalog items/centiles, and queues visits made while offline.
+ * Clears on sign-out so shared clinic devices never retain prior user PHI.
  */
 
 const DB_NAME = 'smile_offline_db';
@@ -73,4 +73,24 @@ export async function clearOutboxKeys(keys) {
     tx.oncomplete = () => resolve(true);
     tx.onerror = () => reject(tx.error);
   });
+}
+
+export async function removeOutboxKey(key) {
+  return clearOutboxKeys([key]);
+}
+
+export async function clearOfflineStore() {
+  if (typeof indexedDB === 'undefined') return;
+  try {
+    const db = await openDb();
+    await new Promise((resolve) => {
+      const tx = db.transaction(['kv', 'outbox'], 'readwrite');
+      tx.objectStore('kv').clear();
+      tx.objectStore('outbox').clear();
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+    });
+  } catch {
+    // Ignore storage errors on restricted browsers
+  }
 }

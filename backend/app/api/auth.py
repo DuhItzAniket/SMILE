@@ -1,4 +1,4 @@
-"""Hardened authentication, refresh-token rotation, logout revocation, lockout, and password management (/api/v2/auth)."""
+"""Hardened authentication, refresh-token rotation, logout revocation, lockout, and password management (/api/auth)."""
 
 from __future__ import annotations
 
@@ -14,8 +14,10 @@ from app.config import get_settings
 from app.db.models import User
 from app.db.session import get_db
 from app.security.auth import (
+    assert_token_fresh_for_user,
     create_token_pair,
     decode_token,
+    decode_token_ignore_exp,
     get_current_user,
     hash_password,
     needs_password_rehash,
@@ -25,7 +27,7 @@ from app.security.auth import (
     verify_password,
 )
 
-router = APIRouter(prefix="/api/v2/auth", tags=["Auth"])
+router = APIRouter(prefix="/api/auth", tags=["Auth"])
 _bearer = HTTPBearer(auto_error=False)
 
 
@@ -39,7 +41,7 @@ class RegisterRequest(BaseModel):
     full_name: str = Field(min_length=2, max_length=120)
     email: str | None = None
     password: str = Field(min_length=10, max_length=128)
-    role: str = "chw"
+    role: str = "parent"
     jurisdiction: str = "GLOBAL"
     preferred_language: str = "en"
 
@@ -149,6 +151,7 @@ def refresh_tokens(body: RefreshRequest, db: Session = Depends(get_db)):
     user = db.get(User, payload.get("sub"))
     if user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
+    assert_token_fresh_for_user(payload, user)
     # One-time rotation: revoke the presented refresh token immediately
     revoke_token(db, body.refresh_token, expected_type="refresh", reason="rotated")
     tokens = create_token_pair(user)
@@ -162,15 +165,24 @@ def logout(
     body: LogoutRequest | None = None,
     credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
 ):
+    actor: User | None = None
+    revoked_any = False
     if credentials is not None:
-        revoke_token(db, credentials.credentials, expected_type="access", reason="logout")
+        payload = decode_token_ignore_exp(credentials.credentials)
+        if payload and payload.get("sub"):
+            actor = db.get(User, payload.get("sub"))
+        revoked_any = revoke_token(db, credentials.credentials, expected_type="access", reason="logout") or revoked_any
     if body and body.refresh_token:
-        revoke_token(db, body.refresh_token, expected_type="refresh", reason="logout")
-    record_audit_event(db, user, "auth.logout", "user", user.id, {})
-    db.commit()
-    return {"logged_out": True}
+        if actor is None:
+            r_payload = decode_token_ignore_exp(body.refresh_token)
+            if r_payload and r_payload.get("sub"):
+                actor = db.get(User, r_payload.get("sub"))
+        revoked_any = revoke_token(db, body.refresh_token, expected_type="refresh", reason="logout") or revoked_any
+    if actor is not None:
+        record_audit_event(db, actor, "auth.logout", "user", actor.id, {"revoked": revoked_any})
+        db.commit()
+    return {"logged_out": True, "revoked": revoked_any}
 
 
 @router.post("/change-password")
@@ -188,24 +200,65 @@ def change_password(
     user.password_changed_at = datetime.now(timezone.utc)
     record_audit_event(db, user, "auth.password_changed", "user", user.id, {})
     db.commit()
-    return {"changed": True, "password_changed_at": user.password_changed_at.isoformat()}
+    db.refresh(user)
+    return {
+        "changed": True,
+        "password_changed_at": user.password_changed_at.isoformat(),
+        "tokens": create_token_pair(user),
+    }
 
 
 @router.post("/register", status_code=status.HTTP_201_CREATED)
-def register(body: RegisterRequest, db: Session = Depends(get_db)):
-    allowed_self = {"chw", "parent", "clinician", "supervisor"}
-    role = body.role.strip().lower()
-    if role not in allowed_self:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Role must be one of {sorted(allowed_self)}")
+def register(
+    body: RegisterRequest,
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
+    db: Session = Depends(get_db),
+):
+    settings = get_settings()
+    valid_roles = {"chw", "parent", "clinician", "supervisor", "admin"}
+    role = (body.role or "parent").strip().lower()
+    if role not in valid_roles:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Role must be one of {sorted(valid_roles)}")
+
+    privileged = role in {"clinician", "supervisor", "admin"} or (
+        role == "chw" and settings.env.strip().lower() == "production"
+    )
+    caller = None
+    if privileged:
+        if credentials is None or credentials.scheme.lower() != "bearer":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Privileged clinical roles require supervisor or administrator provisioning.",
+            )
+        caller_payload = decode_token(credentials.credentials, expected_type="access", db=db)
+        caller = db.get(User, caller_payload.get("sub"))
+        if caller is None:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
+        assert_token_fresh_for_user(caller_payload, caller)
+        if role == "admin" and caller.role != "admin":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Administrator accounts can only be provisioned by an administrator.",
+            )
+        if caller.role not in {"supervisor", "admin"}:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Privileged clinical roles require supervisor or administrator provisioning.",
+            )
+
     validate_password_strength(body.password, body.username)
-    exists = db.execute(select(User).where(User.username == body.username.strip())).scalar_one_or_none()
-    if exists:
+    username = body.username.strip()
+    if db.execute(select(User).where(User.username == username)).scalar_one_or_none():
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Username already exists")
 
+    clean_email = (body.email or "").strip().lower() or None
+    if clean_email is not None and db.execute(select(User).where(User.email == clean_email)).scalar_one_or_none():
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email is already registered.")
+
     user = User(
-        username=body.username.strip(),
+        username=username,
         full_name=body.full_name.strip(),
-        email=body.email,
+        email=clean_email,
         password_hash=hash_password(body.password),
         role=role,
         jurisdiction=body.jurisdiction.upper(),
@@ -215,7 +268,7 @@ def register(body: RegisterRequest, db: Session = Depends(get_db)):
     db.add(user)
     db.flush()
     tokens = create_token_pair(user)
-    record_audit_event(db, user, "auth.register", "user", user.id, {"role": user.role})
+    record_audit_event(db, caller or user, "auth.register", "user", user.id, {"role": user.role})
     db.commit()
     return {**tokens, "user": _user_dto(user)}
 

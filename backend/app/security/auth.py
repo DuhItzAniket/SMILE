@@ -72,6 +72,9 @@ def _encode_jwt(user: User, token_type: str, expires_delta: timedelta) -> tuple[
     now = datetime.now(timezone.utc)
     exp = now + expires_delta
     jti = uuid.uuid4().hex
+    pw_dt = None
+    if user.password_changed_at is not None:
+        pw_dt = user.password_changed_at if user.password_changed_at.tzinfo else user.password_changed_at.replace(tzinfo=timezone.utc)
     payload = {
         "iss": JWT_ISSUER,
         "jti": jti,
@@ -80,11 +83,24 @@ def _encode_jwt(user: User, token_type: str, expires_delta: timedelta) -> tuple[
         "username": user.username,
         "role": user.role,
         "jurisdiction": user.jurisdiction,
+        "pwd_ts": round(pw_dt.timestamp(), 6) if pw_dt else 0.0,
         "iat": int(now.timestamp()),
         "exp": int(exp.timestamp()),
     }
     encoded = jwt.encode(payload, settings.effective_secret_key, algorithm="HS256")
     return encoded, jti, exp
+
+
+def assert_token_fresh_for_user(payload: dict, user: User) -> None:
+    if user.password_changed_at is None:
+        return
+    pw_dt = user.password_changed_at if user.password_changed_at.tzinfo else user.password_changed_at.replace(tzinfo=timezone.utc)
+    token_pw_ts = float(payload.get("pwd_ts") or 0.0)
+    if token_pw_ts < round(pw_dt.timestamp(), 6) - 1e-6:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session invalidated by password change. Please sign in again.",
+        )
 
 
 def create_token_pair(user: User) -> dict:
@@ -130,10 +146,10 @@ def decode_token(token: str, expected_type: str = "access", db: Session | None =
     return payload
 
 
-def revoke_token(db: Session, token: str, expected_type: str | None = None, reason: str = "logout") -> bool:
+def decode_token_ignore_exp(token: str) -> dict | None:
     settings = get_settings()
     try:
-        payload = jwt.decode(
+        return jwt.decode(
             token,
             settings.effective_secret_key,
             algorithms=["HS256"],
@@ -141,6 +157,12 @@ def revoke_token(db: Session, token: str, expected_type: str | None = None, reas
             options={"verify_exp": False},
         )
     except jwt.PyJWTError:
+        return None
+
+
+def revoke_token(db: Session, token: str, expected_type: str | None = None, reason: str = "logout") -> bool:
+    payload = decode_token_ignore_exp(token)
+    if payload is None:
         return False
     if expected_type and payload.get("typ") != expected_type:
         return False
@@ -172,6 +194,7 @@ def get_current_user(
     user = db.get(User, payload.get("sub"))
     if user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
+    assert_token_fresh_for_user(payload, user)
     return user
 
 
@@ -187,6 +210,15 @@ def require_roles(*allowed_roles: str):
         return user
 
     return _checker
+
+
+def ensure_child_access(user: User, child) -> None:
+    """Restrict parent accounts strictly to their own linked child records."""
+    if user.role == "parent" and child.registered_by != user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Parents may only access their own linked child records.",
+        )
 
 
 def require_child_consent(db: Session, child_id: str, scope_field: str) -> Consent:

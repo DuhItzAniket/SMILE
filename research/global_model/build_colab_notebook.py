@@ -326,7 +326,7 @@ traj_q90 = float(np.quantile(np.abs(y_reg[m_cc]-reg_hgb.predict(X[m_cc])), min(1
 (OUT_ART / 'trajectory_forecaster.onnx').write_bytes(to_onnx(reg_hgb, initial_types=[('float_input', FloatTensorType([None, len(FEATS)]))], target_opset=15).SerializeToString())
 
 bundle = {
-    'model_version': 'smile-colab-l4-v2.1.0',
+    'model_version': 'smile-colab-l4',
     'feature_names': FEATS,
     'platt_a': round(platt_a, 6), 'platt_b': round(platt_b, 6),
     'mondrian_alpha': 0.10, 'mondrian_q0': round(q0, 6), 'mondrian_q1': round(q1, 6),

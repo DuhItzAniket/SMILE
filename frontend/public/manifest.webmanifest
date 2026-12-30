@@ -1,11 +1,11 @@
 {
-  "name": "SMILE — Child Development Passport",
+  "name": "SMILE — Child Development & Nutrition Passport",
   "short_name": "SMILE",
-  "description": "Global, offline-first early childhood development screening, growth monitoring, and nurturing care platform.",
+  "description": "Offline-first global early childhood development & nutrition screening platform built on WHO GSED and HL7 FHIR R4.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f8fafc",
-  "theme_color": "#0f766e",
+  "background_color": "#F7F2EA",
+  "theme_color": "#4A3322",
   "icons": [
     {
       "src": "/favicon.svg",

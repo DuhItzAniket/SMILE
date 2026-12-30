@@ -5,11 +5,13 @@ from __future__ import annotations
 import math
 from datetime import date, datetime, timezone
 
+from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.db.models import Assessment, Child
+from app.services.foundation_predictor import predict_clinical_visit_with_foundation
 from app.services.onnx_predictor import get_predictor
 from smile_core import (
     compute_ages,
@@ -34,7 +36,7 @@ def _compute_history_stats(prior_assessments: list[Assessment], current_dt: date
             "min_historical_daz": current_daz,
         }
 
-    valid_priors.sort(key=lambda a: a.assessed_at)
+    valid_priors.sort(key=lambda a: a.assessed_at if a.assessed_at.tzinfo else a.assessed_at.replace(tzinfo=timezone.utc))
     last = valid_priors[-1]
     last_dt = last.assessed_at if last.assessed_at.tzinfo else last.assessed_at.replace(tzinfo=timezone.utc)
     cur_dt = current_dt if current_dt.tzinfo else current_dt.replace(tzinfo=timezone.utc)
@@ -64,34 +66,37 @@ def run_assessment_pipeline(
     settings = get_settings()
     ai_mode = (ai_mode_override or settings.ai_mode or "active").lower()
 
-    assessed_at_raw = payload.get("assessed_at")
-    if isinstance(assessed_at_raw, str):
-        assessed_at = datetime.fromisoformat(assessed_at_raw.replace("Z", "+00:00"))
-    elif isinstance(assessed_at_raw, datetime):
-        assessed_at = assessed_at_raw
-    else:
-        assessed_at = datetime.now(timezone.utc)
-    if assessed_at.tzinfo is None:
-        assessed_at = assessed_at.replace(tzinfo=timezone.utc)
+    try:
+        assessed_at_raw = payload.get("assessed_at")
+        if isinstance(assessed_at_raw, str):
+            assessed_at = datetime.fromisoformat(assessed_at_raw.replace("Z", "+00:00"))
+        elif isinstance(assessed_at_raw, datetime):
+            assessed_at = assessed_at_raw
+        else:
+            assessed_at = datetime.now(timezone.utc)
+        if assessed_at.tzinfo is None:
+            assessed_at = assessed_at.replace(tzinfo=timezone.utc)
 
-    # 1. Preterm-corrected age
-    age_res = compute_ages(
-        birth_date=child.birth_date,
-        assessment_date=assessed_at.date(),
-        gestational_age_weeks=child.gestational_age_weeks,
-    )
+        # 1. Preterm-corrected age
+        age_res = compute_ages(
+            birth_date=child.birth_date,
+            assessment_date=assessed_at.date(),
+            gestational_age_weeks=child.gestational_age_weeks,
+        )
 
-    # 2. WHO Child Growth Standards z-scores (uses corrected age when <24 mo preterm)
-    growth_res = evaluate_growth(
-        sex=child.sex,
-        age_days=age_res.corrected_days if age_res.used_corrected_age else age_res.chronological_days,
-        weight_kg=payload.get("weight_kg"),
-        length_height_cm=payload.get("length_height_cm"),
-        position=payload.get("position"),
-        head_circ_cm=payload.get("head_circ_cm"),
-        muac_cm=payload.get("muac_cm"),
-        hemoglobin_g_dl=payload.get("hemoglobin_g_dl"),
-    )
+        # 2. WHO Child Growth Standards z-scores (uses corrected age when <24 mo preterm)
+        growth_res = evaluate_growth(
+            sex=child.sex,
+            age_days=age_res.corrected_days if age_res.used_corrected_age else age_res.chronological_days,
+            weight_kg=payload.get("weight_kg"),
+            length_height_cm=payload.get("length_height_cm"),
+            position=payload.get("position"),
+            head_circ_cm=payload.get("head_circ_cm"),
+            muac_cm=payload.get("muac_cm"),
+            hemoglobin_g_dl=payload.get("hemoglobin_g_dl"),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     # 3. WHO GSED D-score / DAZ + domain residuals
     item_responses = payload.get("item_responses") or {}
@@ -165,7 +170,7 @@ def run_assessment_pipeline(
 
     predictor = get_predictor() if allow_ml else None
     ml_output = None
-    if predictor is not None and ds_corr.d_score is not None and ds_corr.n_items >= 4:
+    if predictor is not None and ds_corr.d_score is not None and ds_corr.daz is not None and ds_corr.n_items >= 4:
         ga_days = float(child.gestational_age_weeks) * 7.0 if child.gestational_age_weeks is not None else None
         features = {
             "age_months": age_res.chronological_months,
@@ -193,8 +198,11 @@ def run_assessment_pipeline(
             country_code=child.country_code,
             apply_country_recal=bool(payload.get("apply_country_recal", False)),
         )
+        fm_teacher = predict_clinical_visit_with_foundation(features)
+        if fm_teacher is not None:
+            ml_output["foundation_teacher"] = fm_teacher
 
-    # 7. Late Fusion & Safety Invariant
+    # 7. Late Fusion & Safety Invariant (monotone 4-tier: typical < monitor < needs_specialist_review < refer)
     final_triage = rule_triage
     fusion_reason = "Deterministic clinical rule baseline."
     if red_flags:
@@ -209,19 +217,31 @@ def run_assessment_pipeline(
         if c_set == ["high"] or p_cal >= thr_ref:
             final_triage = "refer"
             fusion_reason = f"Prognostic model elevated risk ({p_cal*100:.1f}% calibrated; threshold {thr_ref*100:.0f}%)."
-        elif abstained:
-            final_triage = "needs_specialist_review"
-            fusion_reason = f"Conformal prediction set ambiguous ({c_set}) at {int((1-ml_output['conformal_alpha'])*100)}% coverage — honest abstention."
-        elif p_cal >= thr_mon and rule_triage == "typical":
+        elif p_cal >= thr_mon:
+            if abstained:
+                final_triage = "needs_specialist_review"
+                fusion_reason = f"Moderate risk ({p_cal*100:.1f}%) within {int((1-ml_output['conformal_alpha'])*100)}% conformal abstention zone ({c_set}) — specialist review advised."
+            else:
+                final_triage = "monitor"
+                fusion_reason = f"Prognostic model moderate risk ({p_cal*100:.1f}% calibrated); recommend closer monitoring."
+        elif abstained and rule_triage == "typical":
             final_triage = "monitor"
-            fusion_reason = f"Prognostic model moderate risk ({p_cal*100:.1f}% calibrated); recommend closer monitoring."
+            fusion_reason = f"Borderline conformal interval ({p_cal*100:.1f}% calibrated, set {c_set}); closer developmental monitoring recommended."
+        elif rule_triage != "typical":
+            fusion_reason = f"Deterministic clinical rule ({rule_triage}) preserved over low prognostic score ({p_cal*100:.1f}%)."
         else:
             fusion_reason = "Rule triage and calibrated prognostic model concordant."
     elif ml_output is not None and ai_mode == "shadow":
         fusion_reason = "AI running in shadow mode (logged for evaluation only; rule triage governs)."
 
     # 8. Evidence-graded Nurturing Care activity plan (always provided!)
-    nutrition_flag = bool(growth_res.sam or growth_res.mam or growth_res.stunting != "none" or growth_res.anemia in ("mild_moderate", "severe"))
+    nutrition_flag = bool(
+        growth_res.sam
+        or growth_res.mam
+        or growth_res.stunting in ("moderate", "severe")
+        or growth_res.underweight in ("moderate", "severe")
+        or growth_res.anemia in ("mild_moderate", "severe")
+    )
     activities = recommend_activities(
         age_months=age_res.corrected_months,
         domain_residuals=domain_res,

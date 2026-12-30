@@ -15,6 +15,14 @@ REQUIRED_LANDMARKS = ("left_shoulder", "right_shoulder", "left_hip", "right_hip"
 OPTIONAL_LOWER = ("left_knee", "right_knee", "left_ankle", "right_ankle")
 
 
+def _finite_float(val) -> float | None:
+    try:
+        f = float(val)
+        return f if math.isfinite(f) else None
+    except (TypeError, ValueError):
+        return None
+
+
 def evaluate_video_keypoints(task: str, frames: list[dict]) -> dict:
     """Validate keypoint sequence quality and run explainable kinematic milestone rules."""
     task_norm = task.strip().lower()
@@ -48,48 +56,68 @@ def evaluate_video_keypoints(task: str, frames: list[dict]) -> dict:
     ankle_xs_r = []
 
     for fr in frames:
+        if not isinstance(fr, dict):
+            continue
         kp = fr.get("keypoints") or {}
-        t = fr.get("t")
+        if not isinstance(kp, dict):
+            continue
+        t = _finite_float(fr.get("t"))
         if t is not None:
-            times.append(float(t))
+            times.append(t)
 
         frame_vis = []
+        parsed_req: dict[str, tuple[float, float]] = {}
         valid_req = True
         for name in REQUIRED_LANDMARKS:
             pt = kp.get(name)
-            if not pt or len(pt) < 2:
+            if not isinstance(pt, (list, tuple)) or len(pt) < 2:
                 valid_req = False
                 continue
-            v = float(pt[2]) if len(pt) >= 3 else 1.0
-            frame_vis.append(v)
+            px = _finite_float(pt[0])
+            py = _finite_float(pt[1])
+            if px is None or py is None:
+                valid_req = False
+                continue
+            parsed_req[name] = (px, py)
+            pv = _finite_float(pt[2]) if len(pt) >= 3 else 1.0
+            if pv is not None:
+                frame_vis.append(max(0.0, min(1.0, pv)))
         for name in OPTIONAL_LOWER:
             pt = kp.get(name)
-            if pt and len(pt) >= 3:
-                frame_vis.append(float(pt[2]))
+            if isinstance(pt, (list, tuple)) and len(pt) >= 3:
+                pv = _finite_float(pt[2])
+                if pv is not None:
+                    frame_vis.append(max(0.0, min(1.0, pv)))
         if frame_vis:
             vis_scores.append(float(np.mean(frame_vis)))
         if not valid_req:
             continue
 
-        sh_mid_x = 0.5 * (float(kp["left_shoulder"][0]) + float(kp["right_shoulder"][0]))
-        sh_mid_y = 0.5 * (float(kp["left_shoulder"][1]) + float(kp["right_shoulder"][1]))
-        hp_mid_x = 0.5 * (float(kp["left_hip"][0]) + float(kp["right_hip"][0]))
-        hp_mid_y = 0.5 * (float(kp["left_hip"][1]) + float(kp["right_hip"][1]))
+        sh_mid_x = 0.5 * (parsed_req["left_shoulder"][0] + parsed_req["right_shoulder"][0])
+        sh_mid_y = 0.5 * (parsed_req["left_shoulder"][1] + parsed_req["right_shoulder"][1])
+        hp_mid_x = 0.5 * (parsed_req["left_hip"][0] + parsed_req["right_hip"][0])
+        hp_mid_y = 0.5 * (parsed_req["left_hip"][1] + parsed_req["right_hip"][1])
 
         dx = sh_mid_x - hp_mid_x
         dy = hp_mid_y - sh_mid_y  # positive when upright in image y-down coords
         tilt_deg = abs(math.degrees(math.atan2(dx, max(dy, 1e-4))))
-        trunk_tilts.append(tilt_deg)
-        hip_ys.append(hp_mid_y)
+        if math.isfinite(tilt_deg) and math.isfinite(hp_mid_y):
+            trunk_tilts.append(tilt_deg)
+            hip_ys.append(hp_mid_y)
 
         la = kp.get("left_ankle")
         ra = kp.get("right_ankle")
-        if la and ra and len(la) >= 2 and len(ra) >= 2:
-            ankle_xs_l.append(float(la[0]))
-            ankle_xs_r.append(float(ra[0]))
+        if isinstance(la, (list, tuple)) and isinstance(ra, (list, tuple)) and len(la) >= 2 and len(ra) >= 2:
+            lax = _finite_float(la[0])
+            rax = _finite_float(ra[0])
+            if lax is not None and rax is not None:
+                ankle_xs_l.append(lax)
+                ankle_xs_r.append(rax)
 
     mean_vis = float(np.mean(vis_scores)) if vis_scores else 0.0
     duration_s = (max(times) - min(times)) if len(times) >= 2 else (len(frames) / 10.0)
+    if not math.isfinite(duration_s) or duration_s < 0:
+        duration_s = 0.0
 
     if mean_vis < 0.55 or len(trunk_tilts) < 10:
         return {
