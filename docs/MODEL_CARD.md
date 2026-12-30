@@ -64,6 +64,7 @@ In our initial 19-feature ablation, protocol metadata acted as cohort shortcuts 
 | `ZAF` | 527 | 4.2% | 0.6153 | 0.5639 | 0.5703 | 0.5695 | 0.5688 |
 
 - **Label-permutation sanity test AUROC:** `0.5080` (no leakage).
+- **Verified Google Colab NVIDIA L4 GPU Run (`notebooks/SMILE_Colab_L4_SOTA_Training.ipynb`):** All 7 code cells executed cleanly on L4 (23.7 GB VRAM, CUDA 13.0) across the same 13,746 transitions (`COL`, `JAM`, `NLD`, `ZAF`). 4-country macro LOCO AUROC: `catboost_monotone` `0.7688`, `lightgbm_monotone` `0.7540`, CUDA `xgboost_monotone` `0.7457`, `hist_gbdt_monotone` `0.7425`, `regularized_logistic` `0.7082` (`TabPFN v2` skipped due to interactive `TABPFN_TOKEN` license gate). Executed outputs and diagnostic plots (Reliability, DCA, TreeSHAP) are committed directly in the notebook; `backend/app/artifacts/` retains the stronger 3-head 627 KB Stacked Monotone ONNX Ensemble.
 
 ## 6. Held-Out Test Performance, Conformal Prediction & Secondary Heads
 - **Head 1 (`next DAZ < -1.0`, `n = 2,102`, prev `23.88%`):** AUROC **`0.7974`**, AUPRC `0.5285`, Brier `0.1455`, Log-loss `0.4413`, ECE `0.0297`, Cal Slope `1.2132`, Cal Intercept `0.2758`.

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/smile-banner.svg" alt="SMILE — Smart Monitoring & Intelligent Learning Environment" width="100%"/>
+  <img src="docs/assets/smile-banner.png" alt="SMILE — Smart Monitoring & Intelligent Learning Environment" width="100%"/>
 </p>
 
 <p align="center">
@@ -44,7 +44,7 @@
 ## 🏗️ System Architecture
 
 <p align="center">
-  <img src="docs/assets/smile-architecture.svg" alt="SMILE 5-Layer Clinical AI and Interoperability Architecture" width="100%"/>
+  <img src="docs/assets/smile-architecture.png" alt="SMILE 5-Layer Clinical AI and Interoperability Architecture" width="100%"/>
 </p>
 
 ### Clinical Decision & Safety Fusion Flow
@@ -134,6 +134,7 @@ Want to push beyond CPU GBDTs with deep tabular/sequence foundation models? Open
 
 - **GitHub / One-Click Colab:** [`notebooks/SMILE_Colab_L4_SOTA_Training.ipynb`](notebooks/SMILE_Colab_L4_SOTA_Training.ipynb) · [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/DuhItzAniket/SMILE/blob/main/notebooks/SMILE_Colab_L4_SOTA_Training.ipynb)
 - **Google Drive Copy:** [Open in Google Colab (Drive)](https://colab.research.google.com/drive/1xbP6H3rc7Z7Y7C_CqGYqRuuMEsPz9ev8)
+- **Verified L4 Run:** All 7 code cells executed cleanly on **NVIDIA L4 (23.7 GB VRAM, CUDA 13.0)** with outputs & plots committed in [`notebooks/SMILE_Colab_L4_SOTA_Training.ipynb`](notebooks/SMILE_Colab_L4_SOTA_Training.ipynb) (`catboost_monotone` macro LOCO **`0.7688`**, `lightgbm_monotone` **`0.7540`**, CUDA `xgboost_monotone` **`0.7457`**, `hist_gbdt_monotone` **`0.7425`**, `regularized_logistic` **`0.7082`**; `TabPFN v2` skipped pending interactive `TABPFN_TOKEN`). Production `backend/app/artifacts/` retains our stronger 3-head 627 KB Stacked Monotone ONNX Ensemble.
 
 ---
 
