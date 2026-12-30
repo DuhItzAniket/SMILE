@@ -2,7 +2,8 @@
 
 Zero dependency on PyTorch inside the API container — when `smile_fm_65m_int8.onnx`
 is present in `artifacts_dir` (downloaded after Colab L4 GPU pretraining), this
-service runs quantized CPU inference alongside the 627 KB edge student ensemble.
+service runs quantized CPU inference with Platt calibration and Mondrian 90%
+conformal abstention alongside the 627 KB edge student ensemble.
 When absent, it returns None cleanly so the API serves via the shipped edge bundle.
 """
 
@@ -20,6 +21,7 @@ from app.config import get_settings
 
 FOUNDATION_ONNX_NAME = "smile_fm_65m_int8.onnx"
 FOUNDATION_SPEC_NAME = "foundation_model_spec.json"
+FOUNDATION_RESULTS_NAME = "foundation_l4_results.json"
 
 
 class FoundationOnnxPredictor:
@@ -36,6 +38,18 @@ class FoundationOnnxPredictor:
             if spec_path.exists()
             else {}
         )
+        results_path = artifacts_dir / FOUNDATION_RESULTS_NAME
+        self.results: dict = (
+            json.loads(results_path.read_text(encoding="utf-8"))
+            if results_path.exists()
+            else {}
+        )
+        cal = self.results.get("calibration") or {}
+        self.platt_a = float(cal.get("platt_a", 1.0))
+        self.platt_b = float(cal.get("platt_b", 0.0))
+        self.mondrian_q0 = float(cal.get("mondrian_q0", 0.5))
+        self.mondrian_q1 = float(cal.get("mondrian_q1", 0.5))
+
         self.model_version = str(self.spec.get("model_version", "smile-fm-65m-v1.0.0"))
         self.total_parameters = int(self.spec.get("total_parameters", 65_012_060))
         self.max_seq_len = int((self.spec.get("config") or {}).get("max_seq_len", 32))
@@ -60,8 +74,15 @@ class FoundationOnnxPredictor:
             },
         )
         at_risk_logit, severe_logit, traj_pred, malnut_logits = outputs
+        at_risk_logit_f = np.asarray(at_risk_logit, dtype=np.float64)
+        prob_cal = expit(self.platt_a * at_risk_logit_f + self.platt_b)
+        include_0 = prob_cal <= self.mondrian_q0
+        include_1 = (1.0 - prob_cal) <= self.mondrian_q1
+        conformal_abstain = include_0 == include_1
         return {
-            "at_risk_prob": expit(np.asarray(at_risk_logit, dtype=np.float64)),
+            "at_risk_prob": expit(at_risk_logit_f),
+            "at_risk_prob_calibrated": prob_cal,
+            "conformal_abstain": conformal_abstain,
             "severe_prob": expit(np.asarray(severe_logit, dtype=np.float64)),
             "trajectory_pred": np.asarray(traj_pred, dtype=np.float64),
             "malnutrition_probs": expit(np.asarray(malnut_logits, dtype=np.float64)),

@@ -15,12 +15,12 @@
   <img alt="HL7 FHIR R4" src="https://img.shields.io/badge/HL7%20FHIR-R4%20(4.0.1)-d93b2b?style=flat-square"/>
   <img alt="WHO GSED" src="https://img.shields.io/badge/WHO%20GSED-D--score%20v2.1.0-0093d5?style=flat-square"/>
   <img alt="Languages" src="https://img.shields.io/badge/i18n-7%20langs%20%28RTL%29-f59e0b?style=flat-square"/>
-  <img alt="Tests" src="https://img.shields.io/badge/pytest-29%2F29%20passing-10b981?style=flat-square"/>
+  <img alt="Tests" src="https://img.shields.io/badge/pytest-30%2F30%20passing-10b981?style=flat-square"/>
   <img alt="License" src="https://img.shields.io/badge/data-CC%20BY%204.0%20%7C%20CC0%20%7C%20PD-64748b?style=flat-square"/>
 </p>
 
 <p align="center">
-  <b>SMILE</b> (<i>Smart Monitoring &amp; Intelligent Learning Environment</i>) is a global, open, FHIR R4-native, offline-first Early Childhood Development &amp; Child Nutrition (0–72 months) platform featuring a <b>65.01M-parameter global foundation model (<code>SMILE-FM-65M</code>)</b> over <b>363,399 real empirical records</b>, paired with a shipped <b>627 KB</b> calibrated multi-head ONNX edge ensemble, exact WHO psychometric parity, non-overridable clinical safety rules, and hardened authentication.
+  <b>SMILE</b> (<i>Smart Monitoring &amp; Intelligent Learning Environment</i>) is a global, open, FHIR R4-native, offline-first Early Childhood Development &amp; Child Nutrition (0–72 months) platform featuring a <b>65.01M-parameter global foundation model (<code>SMILE-FM-65M</code>)</b> trained on an NVIDIA L4 GPU over <b>363,399 real empirical records</b>, paired with a shipped <b>627 KB</b> calibrated multi-head ONNX edge ensemble, exact WHO psychometric parity, non-overridable clinical safety rules, and hardened authentication.
 </p>
 
 ---
@@ -32,7 +32,7 @@
 
 | Capability | Implementation |
 |---|---|
-| **Two-Tier Global AI (`SMILE-FM-65M` + Edge ONNX)** | **Tier 1 (Foundation Teacher):** `SMILE-FM-65M` (**65,012,060 active trainable params**, 8-layer Pre-RMSNorm SwiGLU Transformer, 4,608 clinical/GSED/country tokens, 5 heads + monotonic safety skips) — *architecture & 363,399-row corpus verified; Colab L4 pretraining ready*. **Tier 2 (Shipped Edge Student):** **627 KB** 3-head Stacked Monotone GBDT ONNX bundle (`CatBoost 0.7637 + LightGBM 0.2363`, pure `onnxruntime` CPU). |
+| **Two-Tier Global AI (`SMILE-FM-65M` + Edge ONNX)** | **Tier 1 (Foundation Teacher):** `SMILE-FM-65M` (**65,012,060 active trainable params**, 8-layer Pre-RMSNorm SwiGLU Transformer, 4,608 clinical/GSED/country tokens, 5 heads + monotonic safety skips) — **trained & verified on NVIDIA L4 GPU** (`0.7754` Macro LOCO, `0.7542` zero-shot ZAF MDAT, **`71.82 MB` INT8 ONNX**). **Tier 2 (Shipped Edge Student):** **627 KB** 3-head Stacked Monotone GBDT ONNX bundle (`CatBoost 0.7637 + LightGBM 0.2363`, pure `onnxruntime` CPU). |
 | **Global Psychometric Core (`smile-core`)** | Exact `D-score/dscore` v2.1.0 Rasch EAP & BCT/LMS DAZ parity (`gsed2406`, `gsed2510`, `dutch`, `gcdg`), WHO 2006 LMS growth z-scores (±0.7 cm position adjustment), AAP/WHO 24-month preterm corrected age, M-CHAT-R (reverse items 2/5/12), WHO 6 motor windows, and PHQ-2. |
 | **Honest Uncertainty & Safety** | Platt calibration + Mondrian class-conditional conformal prediction (`90.1%` empirical test coverage, `0.0%` empty sets). Ambiguous sets abstain to `needs_specialist_review` instead of guessing. |
 | **Adaptive Testing (CAT)** | Domain-balanced Rasch Fisher-information selection cuts the 136-item WHO GSED Short Form (`gs1`) down to **12 items (91.2% fewer questions)** while keeping `r = 0.9933`. |
@@ -43,11 +43,27 @@
 
 ---
 
-## 🧠 SMILE-FM-65M (65.01M Parameters) & 15-Source Global Humanitarian Corpus (363,399 Real Records)
+## 🧠 SMILE-FM-65M (65.01M Parameters) — Trained & Verified on NVIDIA L4 GPU
 
-> **Status:** **Architecture & 363,399-Record Corpus Verified · Colab L4 GPU Pretraining Ready.** Every single one of the **65,012,060 trainable parameters** passes an automated backward gradient test (zero dead/dummy params) and dynamic INT8 `onnxruntime` CPU export check. **Zero synthetic training data** is used anywhere in the corpus. Pretraining & fine-tuning metrics will be added here after running the L4 GPU notebook below.
+> **Verified Training Run:** Pretrained for **12 epochs** (`3,237.7 s` / ~54 min, `bf16` + Flash SDPA) on **363,399 real empirical records** (**3,650,047 observed tokens**, `0` synthetic rows), then fine-tuned on **13,746 longitudinal transitions**. Stage 1 converged smoothly (`train -0.9082 → -1.5191`, `val -1.3036 → -1.5146`, malnutrition BCE `0.0580 → 0.0296`). **Every single one of the `65,012,060` parameters** passes an automated backward gradient audit.
 
-- **Launch Pretraining on Google Colab (L4 GPU, ~10–14 min):** [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/drive/1M8MP8fAmv6BSAYWIkVlqovGU1jiU2pN5) · [GitHub Notebook](notebooks/SMILE_Colab_L4_Foundation_65M.ipynb) · [Pre-staged Drive Folder (`SMILE_FM_65M`)](https://drive.google.com/drive/folders/1OkJRUvM7PjWPNxnXVPi8IxvXbEHThpZW)
+- **Executed Colab Notebook:** [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/drive/1M8MP8fAmv6BSAYWIkVlqovGU1jiU2pN5) · [GitHub Executed Notebook](notebooks/SMILE_Colab_L4_Foundation_65M.ipynb) · [Google Drive Checkpoints (`SMILE_FM_65M`: `71.82 MB` INT8 ONNX · `124.03 MB` FP16 `.pt`)](https://drive.google.com/drive/folders/1OkJRUvM7PjWPNxnXVPi8IxvXbEHThpZW)
+
+### Measured Two-Tier Benchmark (`SMILE-FM-65M` vs Shipped `627 KB` Edge Student)
+
+| Benchmark | `SMILE-FM-65M` (`65.012M` · `71.82 MB` INT8 ONNX) | Edge Student (`627 KB` Stacked Monotone ONNX) | Key Takeaway |
+|---|---:|---:|---|
+| **4-Country Macro LOCO AUROC** | **`0.7754`** | `0.7640` | **FM-65M +0.0114** (also beats CatBoost `0.7667`) |
+| **LOCO Per-Country (`COL / JAM / ZAF / NLD`)** | **`0.8925` / `0.9485` / `0.5922`** / `0.6683` | `0.8719` / `0.8689` / `0.5688` / **`0.7464`** | FM-65M leads all 3 LMIC cohorts; `NLD` holdout leaves only 1,564 rows |
+| **LOCO Pooled Zero-Shot AUROC** | `0.6962` | **`0.7635`** (`0.7740` recal.) | Edge stronger under `NLD` holdout imbalance |
+| **5-Fold GroupCV AUROC / Severe** | `0.7823` / `0.8330` | **`0.8001`** / **`0.8430`** *(test)* | Edge stronger in-distribution |
+| **Trajectory RMSE / MAE (`next DAZ`)** | **`0.9320` / `0.7489`** | `0.9344` / `0.7518` | **FM-65M leads continuous forecasting** |
+| **Zero-Shot ZAF Limpopo MDAT (`n=1,095`)** | **`0.7542`** *(Transformer only)* · `0.9962` *(w/ mono skip)* | n/a | Genuine cross-instrument transfer (`dev_delay` held out of Stage 1) |
+
+<p align="center">
+  <img src="docs/assets/smile-fm-stage1-curves.png" alt="SMILE-FM-65M Stage 1 Pretraining Curves on NVIDIA L4 GPU" width="49%"/>
+  <img src="docs/assets/smile-fm-stage2-eval.png" alt="SMILE-FM-65M vs Shipped 627 KB Edge GBDT Student" width="49%"/>
+</p>
 
 ### Exact Parameter Breakdown (`foundation_model_spec.json`)
 
@@ -156,7 +172,7 @@ Trained strictly on open **`childdevdata` v1.1.0** (CC BY 4.0, DOI `10.5281/zeno
 - **Held-out Test (`n = 2,102`, 517 children):** Head 1 AUROC **`0.7974`**, Brier `0.1455`, ECE `0.0297`, Mondrian 90% coverage **`90.10%`** (`class 0: 90.06%`, `class 1: 90.24%`, abstention `41.72%`, empty sets `0.0%`).
 - **Head 2 — Severe Delay (`next DAZ < −2.0`):** Test AUROC **`0.8430`**, Brier **`0.0387`**, ECE **`0.0090`**.
 - **Head 3 — Continuous Next-Visit DAZ Forecaster:** RMSE **`0.9344`**, MAE **`0.7518`**, 90% PI half-width **`±1.4776 SD`**, empirical coverage **`88.34%`**.
-- **Honest Limitation:** `ZAF` LOCO discrimination (`0.5688`) and small-test `preterm` ECE (`0.1163`, `n=122`) motivate `SMILE-FM-65M`'s expanded 15-source corpus and region-specific recalibration cohorts. See [`docs/MODEL_CARD.md`](docs/MODEL_CARD.md).
+- **Honest Limitation:** `ZAF` LOCO discrimination (`0.5688` edge / `0.5922` FM-65M) and small-test `preterm` ECE (`0.1163`, `n=122`) motivate region-specific recalibration cohorts. See [`docs/MODEL_CARD.md`](docs/MODEL_CARD.md).
 
 ---
 
@@ -174,10 +190,10 @@ Simulated across `n = 400` multi-country children and all `136` calibrated `gs1`
 
 ## 🚀 Google Colab L4 GPU Training Tracks
 
-| Track | Model | Notebook | Pre-Staged Drive / Status |
+| Track | Model | Notebook | Status & Drive Artifacts |
 |---|---|---|---|
-| **Foundation Model (New)** | **`SMILE-FM-65M`** (`65.012M` active params, 15 sources / `363,399` rows) | [`SMILE_Colab_L4_Foundation_65M.ipynb`](notebooks/SMILE_Colab_L4_Foundation_65M.ipynb) · [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/drive/1M8MP8fAmv6BSAYWIkVlqovGU1jiU2pN5) | Ready · [Drive Folder `SMILE_FM_65M`](https://drive.google.com/drive/folders/1OkJRUvM7PjWPNxnXVPi8IxvXbEHThpZW) |
-| **GBDT / Tabular Benchmark (Completed)** | CatBoost / LightGBM / CUDA XGBoost (`13,746` pairs) | [`SMILE_Colab_L4_SOTA_Training.ipynb`](notebooks/SMILE_Colab_L4_SOTA_Training.ipynb) · [Drive Copy](https://colab.research.google.com/drive/1xbP6H3rc7Z7Y7C_CqGYqRuuMEsPz9ev8) | Verified on L4 (`catboost_monotone` macro LOCO **`0.7688`**) |
+| **Foundation Model** | **`SMILE-FM-65M`** (`65.012M` active params, 15 sources / `363,399` rows) | [`SMILE_Colab_L4_Foundation_65M.ipynb`](notebooks/SMILE_Colab_L4_Foundation_65M.ipynb) · [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/drive/1M8MP8fAmv6BSAYWIkVlqovGU1jiU2pN5) | **Verified on L4 (`0.7754` Macro LOCO · `0.7542` Zero-Shot ZAF MDAT)** · [Drive `SMILE_FM_65M`](https://drive.google.com/drive/folders/1OkJRUvM7PjWPNxnXVPi8IxvXbEHThpZW) |
+| **GBDT / Tabular Benchmark** | CatBoost / LightGBM / CUDA XGBoost (`13,746` pairs) | [`SMILE_Colab_L4_SOTA_Training.ipynb`](notebooks/SMILE_Colab_L4_SOTA_Training.ipynb) · [Drive Copy](https://colab.research.google.com/drive/1xbP6H3rc7Z7Y7C_CqGYqRuuMEsPz9ev8) | Verified on L4 (`catboost_monotone` macro LOCO **`0.7688`**) |
 
 ---
 
@@ -258,12 +274,12 @@ python -m research.foundation_model.model_50m                # Writes SMILE-FM-6
   - [x] FastAPI + Argon2id + JWT rotation/revocation + lockout + security headers + SHA-256 audit chain
   - [x] HL7 FHIR R4 endpoints + `k ≥ 5` DHIS2 aggregate export + grounded RAG Co-Pilot
   - [x] 7-language RTL PWA, IndexedDB offline outbox, Security & Password modal, multi-head AI cards, PDF passport
-  - [x] 29/29 automated tests passing + zero-warning production Vite build
+  - [x] 30/30 automated tests passing + zero-warning production Vite build
 - [ ] **Phase 4 — `SMILE-FM-65M` Foundation Model & External Multi-Region Validation**
   - [x] Assemble & verify **15-source, 363,399-record real open global corpus** (WHO GSED, CDC NHANES, 8 Zenodo LMIC cohorts, UNICEF SDMX, IFRC Red Cross, UN OCHA IPC, JME 2025)
   - [x] Build, gradient-verify & INT8-ONNX-verify **`SMILE-FM-65M` (`65,012,060` active trainable parameters)** + pure-`onnxruntime` backend loader + Benchmarks UI card
   - [x] Stage corpus & `SMILE_Colab_L4_Foundation_65M.ipynb` in Google Drive for one-click L4 GPU pretraining
-  - [ ] Execute `SMILE-FM-65M` L4 GPU pretraining, fine-tuning, and genuine zero-shot ZAF Limpopo MDAT benchmark
+  - [x] Execute `SMILE-FM-65M` L4 GPU pretraining, fine-tuning, and genuine zero-shot ZAF Limpopo MDAT benchmark (`0.7754` Macro LOCO · `0.7542` zero-shot ZAF MDAT · `71.82 MB` INT8 ONNX)
   - [ ] File investigator DUAs for restricted microdata (UNICEF MICS6/7, DHS/NFHS-5, Young Lives, ClinEpiDB MAL-ED, WHO GSED validation data)
 - [ ] **Phase 5 — Prospective Field Pilot & Clinical Governance**
   - [ ] Prospective shadow-mode (`SMILE_AI_MODE=shadow`) pilot with Ethics/IRB approval

@@ -2,6 +2,11 @@
 data/external/
 *.rda
 
+# Large foundation model binary checkpoints (stored in Google Drive / fetched on demand)
+*.pt
+*.pth
+backend/app/artifacts/smile_fm_65m_*.onnx
+
 # Python
 __pycache__/
 *.py[cod]

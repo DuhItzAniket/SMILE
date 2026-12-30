@@ -1,7 +1,7 @@
 # Model Card — SMILE Two-Tier Clinical AI (TRIPOD+AI)
 
 SMILE operates a **Two-Tier AI Architecture**:
-1. **Foundation Teacher — `smile-fm-65m-v1.0.0` (`SMILE-FM-65M`):** `65,012,060` active trainable parameters (`65.012M`) pretrained across **363,399 real empirical records** from **15 open global datasets**. **Status: Architecture & 363,399-Record Corpus Verified · Colab L4 GPU Pretraining Ready** (no pretrained metrics claimed until the L4 run completes).
+1. **Foundation Teacher — `smile-fm-65m-v1.0.0` (`SMILE-FM-65M`):** `65,012,060` active trainable parameters (`65.012M`) pretrained across **363,399 real empirical records** from **15 open global datasets** and fine-tuned on **13,746 longitudinal transitions** on an **NVIDIA L4 GPU**. **Status: Trained & Verified (`NVIDIA L4 GPU`, `71.82 MB` INT8 ONNX / `124.03 MB` FP16 `.pt` stored in Drive).**
 2. **Shipped Edge Student — `smile-global-ensemble-v2.0.0`:** **`627 KB` (`641,610 B`)** multi-head Stacked Monotone GBDT ONNX bundle running purely on `onnxruntime` CPU in production today.
 
 ---
@@ -28,11 +28,44 @@ Every parameter receives finite gradients (verified via automated full backward 
 4. **`severe_head` + `MonotonicClinicalSafetySkip`:** Prospective `next DAZ < -2.0` with identical monotonic safety skip.
 5. **`trajectory_head`:** Continuous `[next_daz_corrected, epi_risk_aux]` forecaster.
 
-### A.3 Pretraining Corpus & Verification Status
-- **Corpus:** **363,399 real empirical records** / **3,650,047 observed tokens** across **15 open datasets** (`0` synthetic rows) — see [`docs/DATASHEET.md`](DATASHEET.md).
-- **Zero-Shot External Benchmark Setup:** `zenodo_zaf_limpopo_chw_ecd` (`ZAF Limpopo MDAT`, `n=1,095`) `dev_delay` labels are masked out of Stage 1 pretraining so Stage 2 measures genuine cross-instrument zero-shot transfer (reporting both `transformer_only_auroc` and `full_with_mono_skip_auroc`).
-- **Deployment Loader:** `backend/app/services/foundation_predictor.py` loads `smile_fm_65m_int8.onnx` purely via `onnxruntime` CPU (zero `torch` runtime dependency in `backend/app/`). Dynamic INT8 `MatMul` quantization + `quant_pre_process` export verified by `pytest`.
-- **Training Status:** **`architecture_and_corpus_verified_colab_l4_ready`**. Pretraining and fine-tuning run via [`notebooks/SMILE_Colab_L4_Foundation_65M.ipynb`](../notebooks/SMILE_Colab_L4_Foundation_65M.ipynb) on an NVIDIA L4 GPU (`bf16`, pre-staged corpus in Google Drive).
+### A.3 Pretraining Convergence & Corpus (`foundation_l4_results.json`)
+- **Hardware & Runtime:** `NVIDIA L4` (`22.0 GB` VRAM, PyTorch `2.14.1+cu130`, `bf16` + Flash SDPA). Stage 1 ran **`12` epochs** in **`3,237.7 s` (~54 min)** across **`363,399` real records** / **`3,650,047` observed tokens** (`0` synthetic rows — see [`docs/DATASHEET.md`](DATASHEET.md)).
+- **Stage 1 Loss Progression:** Train total `-0.9082 → -1.5191`, Val total `-1.3036 → -1.5146` (best `-1.5148` at Epoch 11), Val MCM NLL `-1.3799 → -1.5463` (best `-1.5511`), Val malnutrition multi-label BCE **`0.0580 → 0.0296`** (best `0.0283`). Close train/val tracking shows smooth generalization without overfitting.
+
+### A.4 Measured Stage 2 Fine-Tuning vs Shipped 627 KB Edge Student (`13,746` Transitions)
+
+| Metric | `SMILE-FM-65M` (L4 GPU · `71.82 MB` INT8) | Shipped `627 KB` Edge Student (`Stacked Monotone ONNX`) | Winner / Notes |
+|---|---:|---:|---|
+| **4-Country Macro LOCO AUROC** | **`0.7754`** | `0.7640` | **+0.0114 FM-65M** (also beats CatBoost `0.7667`) |
+| **LOCO Pooled Zero-Shot AUROC** | `0.6962` | **`0.7635`** (`0.7740` recal.) | Edge stronger under extreme `NLD` holdout |
+| **5-Fold Child-Grouped CV AUROC** | `0.7823` (AUPRC `0.4578`) | **`0.8001`** (AUPRC `0.5083`) | Edge stronger in-distribution |
+| **Severe Delay (`next DAZ < −2`) CV/Test** | `0.8330` (CV) | **`0.8430`** (test) | Comparable discrimination |
+| **Trajectory RMSE / MAE** | **`0.9320` / `0.7489`** | `0.9344` / `0.7518` | **FM-65M leads continuous forecasting** |
+
+**Per-Country LOCO Breakdown (`SMILE-FM-65M` vs Edge Ensemble):**
+
+| Held-out Country | n | Pos (`at_risk` / `severe`) | FM-65M AUROC | Edge Ensemble AUROC | FM-65M Severe AUROC | FM-65M RMSE |
+|---|---:|---:|---:|---:|---:|---:|
+| `COL` | 591 | 12 / 2 | **`0.8925`** | 0.8719 | `0.9610` | `1.1394` |
+| `JAM` | 446 | 6 / 0 | **`0.9485`** | 0.8689 | `n/a` *(0 pos)* | `0.8520` |
+| `ZAF` | 527 | 22 / 2 | **`0.5922`** | 0.5688 | `0.8676` | `1.0298` |
+| `NLD` | 12,182 | 3,065 / 580 | `0.6683` | **`0.7464`** | `0.7525` | `1.2897` |
+
+> **Why `NLD` holdout trails while LMIC cohorts lead:** Holding out `NLD` removes **88.6%** of all longitudinal fine-tuning pairs, leaving only **`1,564` non-NLD transitions** (40 total positives across `COL`, `JAM`, and `ZAF`) to fine-tune a `65.0M`-parameter Transformer. Conversely, on every LMIC holdout (`COL`, `JAM`, `ZAF`), the globally pretrained Transformer outperforms the `627 KB` GBDT edge ensemble (`+0.0206` to `+0.0796` AUROC).
+
+### A.5 Genuine Zero-Shot External Check — South Africa Limpopo `MDAT DAZ` (`n = 1,095`)
+All `1,095` `dev_delay` labels from `zenodo_zaf_limpopo_chw_ecd` (`source_id == 6`) were masked out during Stage 1 pretraining.
+- **Transformer-only (`mono_feats = 0`, primary learned transfer metric):** AUROC = **`0.7542`** — genuinely measures cross-instrument representation transfer from WHO GSED + global malnutrition/anemia pretraining onto Malawian Developmental Assessment Tool (`MDAT`) scores without ever seeing Limpopo `dev_delay` labels.
+- **With domain-aligned monotonic skip:** AUROC = **`0.9962`** — reported for transparency only; **do NOT treat `0.9962` as a pure ML generalization metric**, because the 4 `mdat_*_daz` domain scores passed into the non-negative monotonic skip directly define the composite MDAT delay target (`mean(mdat_*_daz) < −1.0`).
+
+### A.6 Calibration, Quantization & Runtime Loader
+- **Platt Scaling:** `platt_a = 0.65487`, `platt_b = -0.19401`
+- **Mondrian 90% Conformal Thresholds:** `mondrian_q0 = 0.39171`, `mondrian_q1 = 0.87119`
+- **Exported Artifacts (Google Drive `SMILE_FM_65M`):**
+  - `smile_fm_65m_fp16.pt`: **`124.03 MB`**
+  - `smile_fm_65m_int8.onnx`: **`71.82 MB`** (`75,305,443 B`, down from `257,808,962 B` FP32 via dynamic INT8 `MatMul` quantization + `quant_pre_process`)
+- **Runtime Integration:** `backend/app/services/foundation_predictor.py` runs `smile_fm_65m_int8.onnx` purely on `onnxruntime` CPU (zero `torch` import in `backend/app/`), applying Platt calibration and Mondrian abstention automatically. Executed outputs & plots are preserved in [`notebooks/SMILE_Colab_L4_Foundation_65M.ipynb`](../notebooks/SMILE_Colab_L4_Foundation_65M.ipynb).
+
 
 ---
 

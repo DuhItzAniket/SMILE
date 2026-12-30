@@ -25,8 +25,23 @@
     "cross_modal_pooler": 2361600,
     "task_heads_and_mono_skips": 1776412
   },
-  "training_status": "architecture_and_corpus_verified_colab_l4_ready",
   "edge_student_version": "smile-global-ensemble-v2.0.0",
   "edge_student_onnx_bytes": 641610,
-  "note": "All parameters are active weights verified by full backward gradient check. Run notebooks/SMILE_Colab_L4_Foundation_65M.ipynb on an NVIDIA L4 GPU to pretrain & fine-tune and populate smile_fm_65m_int8.onnx."
+  "training_status": "trained_and_verified_nvidia_l4_gpu",
+  "l4_benchmark_highlights": {
+    "gpu": "NVIDIA L4",
+    "stage1_epochs": 12,
+    "stage1_seconds": 3237.7,
+    "group_cv_auroc": 0.7823,
+    "group_cv_severe_auroc": 0.833,
+    "trajectory_rmse": 0.932,
+    "trajectory_mae": 0.7489,
+    "loco_macro_auroc": 0.7754,
+    "loco_pooled_auroc": 0.6962,
+    "zero_shot_zaf_mdat_transformer_auroc": 0.7542,
+    "zero_shot_zaf_mdat_full_auroc": 0.9962,
+    "int8_onnx_mb": 71.82,
+    "fp16_pt_mb": 124.03
+  },
+  "note": "All 65,012,060 active parameters were pretrained on 363,399 real empirical records (15 open sources) and fine-tuned on 13,746 longitudinal transitions using an NVIDIA L4 GPU. Quantized INT8 ONNX (71.82 MB) and FP16 PyTorch checkpoints are stored in Google Drive (SMILE_FM_65M); the 627 KB Stacked Monotone ONNX edge student remains active for ultra-lightweight CPU triage."
 }

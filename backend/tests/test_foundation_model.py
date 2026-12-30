@@ -106,10 +106,67 @@ def test_foundation_int8_onnx_export_roundtrip():
             mono_feats=np.zeros((3, cfg.n_mono_features), dtype=np.float32),
         )
         assert res["at_risk_prob"].shape == (3,)
+        assert res["at_risk_prob_calibrated"].shape == (3,)
+        assert res["conformal_abstain"].shape == (3,)
+        assert res["conformal_abstain"].dtype == np.bool_
         assert res["severe_prob"].shape == (3,)
         assert res["trajectory_pred"].shape == (3, 2)
         assert res["malnutrition_probs"].shape == (3, 4)
         for key, arr in res.items():
+            if key == "conformal_abstain":
+                continue
             assert np.isfinite(arr).all(), f"Non-finite output in {key}"
         assert ((res["at_risk_prob"] >= 0.0) & (res["at_risk_prob"] <= 1.0)).all()
+        assert ((res["at_risk_prob_calibrated"] >= 0.0) & (res["at_risk_prob_calibrated"] <= 1.0)).all()
         assert ((res["malnutrition_probs"] >= 0.0) & (res["malnutrition_probs"] <= 1.0)).all()
+
+
+def test_foundation_l4_results_and_live_onnx_artifact():
+    import json
+
+    artifacts_dir = REPO_ROOT / "backend" / "app" / "artifacts"
+    res_path = artifacts_dir / "foundation_l4_results.json"
+    spec_path = artifacts_dir / "foundation_model_spec.json"
+    assert res_path.exists(), "foundation_l4_results.json missing"
+    assert spec_path.exists(), "foundation_model_spec.json missing"
+
+    res = json.loads(res_path.read_text(encoding="utf-8"))
+    spec = json.loads(spec_path.read_text(encoding="utf-8"))
+    assert res["total_parameters"] == 65_012_060
+    assert spec["total_parameters"] == 65_012_060
+    assert spec["training_status"] == "trained_and_verified_nvidia_l4_gpu"
+    assert res["loco"]["macro_auroc"] == 0.7754
+    assert res["external_zero_shot_zaf_mdat"]["transformer_only_auroc"] == 0.7542
+
+    onnx_path = artifacts_dir / "smile_fm_65m_int8.onnx"
+    if onnx_path.exists():
+        from fastapi.testclient import TestClient
+
+        from app.main import app
+        from app.services.foundation_predictor import get_foundation_predictor
+
+        get_foundation_predictor.cache_clear()
+        pred = get_foundation_predictor()
+        assert pred is not None
+        assert pred.platt_a == pytest.approx(res["calibration"]["platt_a"])
+        assert pred.mondrian_q0 == pytest.approx(res["calibration"]["mondrian_q0"])
+
+        out = pred.predict_batch(
+            token_ids=np.ones((2, pred.max_seq_len), dtype=np.int64),
+            values=np.zeros((2, pred.max_seq_len), dtype=np.float32),
+            modalities=np.ones((2, pred.max_seq_len), dtype=np.int64),
+            mask=np.ones((2, pred.max_seq_len), dtype=bool),
+            mono_feats=np.zeros((2, 8), dtype=np.float32),
+        )
+        assert out["at_risk_prob_calibrated"].shape == (2,)
+        assert out["conformal_abstain"].dtype == np.bool_
+        assert np.isfinite(out["at_risk_prob_calibrated"]).all()
+        assert ((out["at_risk_prob_calibrated"] >= 0.0) & (out["at_risk_prob_calibrated"] <= 1.0)).all()
+        assert np.isfinite(out["trajectory_pred"]).all()
+
+        client = TestClient(app)
+        h = client.get("/health")
+        assert h.status_code == 200
+        body = h.json()
+        assert body["foundation_model_loaded"] is True
+        assert body["foundation_training_status"] == "trained_and_verified_nvidia_l4_gpu"

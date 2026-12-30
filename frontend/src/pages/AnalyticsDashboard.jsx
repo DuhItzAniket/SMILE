@@ -91,6 +91,7 @@ export default function AnalyticsDashboard({ offlineMode }) {
   const s3 = benchmarks?.study3_cat_simulation;
   const fmCorpus = benchmarks?.foundation_corpus_summary;
   const fmSpec = benchmarks?.foundation_model_spec;
+  const fmResults = benchmarks?.foundation_l4_results;
 
   const waterfallChart = (s1?.leakage_waterfall || []).map((w, i) => ({
     stage: `Stage ${i}`,
@@ -107,6 +108,7 @@ export default function AnalyticsDashboard({ offlineMode }) {
     LightGBM: r.lightgbm_auroc,
     CatBoost: r.catboost_auroc,
     Ensemble: r.ensemble_auroc,
+    'SMILE-FM-65M': fmResults?.loco?.per_country?.[r.country]?.auroc ?? null,
   }));
 
   const MODEL_ORDER = [
@@ -269,9 +271,15 @@ export default function AnalyticsDashboard({ offlineMode }) {
                     Two-tier architecture: <strong>SMILE-FM-65M</strong> bidirectional clinical/GSED Transformer teacher (all parameters verified gradient-active) paired with the shipped <strong>627 KB</strong> Stacked Monotone ONNX edge student.
                   </p>
                 </div>
-                <span className="inline-flex items-center px-3 py-1 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-900 border border-amber-200">
-                  Architecture &amp; Corpus Verified · Colab L4 Ready
-                </span>
+                {fmResults ? (
+                  <span className="inline-flex items-center px-3 py-1 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-900 border border-emerald-200">
+                    Trained &amp; Verified · NVIDIA L4 GPU ({fmResults.stage1_epochs} Epochs)
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center px-3 py-1 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-900 border border-amber-200">
+                    Architecture &amp; Corpus Verified · Colab L4 Ready
+                  </span>
+                )}
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center text-xs">
@@ -301,6 +309,43 @@ export default function AnalyticsDashboard({ offlineMode }) {
                 </div>
               </div>
 
+              {fmResults && (
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-center text-xs">
+                  <div className="bg-emerald-50/70 rounded-xl border border-emerald-200/80 p-3">
+                    <div className="text-emerald-700 font-semibold">4-Country Macro LOCO</div>
+                    <div className="font-bold text-emerald-950 text-base mt-0.5">{fmResults.loco.macro_auroc.toFixed(4)}</div>
+                    <div className="text-[10px] text-emerald-800 mt-0.5">
+                      COL {fmResults.loco.per_country.COL.auroc} · JAM {fmResults.loco.per_country.JAM.auroc} · ZAF {fmResults.loco.per_country.ZAF.auroc} · NLD {fmResults.loco.per_country.NLD.auroc}
+                    </div>
+                  </div>
+                  <div className="bg-white rounded-xl border border-teal-200/80 p-3">
+                    <div className="text-teal-700 font-semibold">5-Fold GroupCV</div>
+                    <div className="font-bold text-slate-900 text-base mt-0.5">{fmResults.group_cv.auroc.toFixed(4)}</div>
+                    <div className="text-[10px] text-slate-500 mt-0.5">
+                      Severe AUROC {fmResults.group_cv.severe_auroc.toFixed(4)}
+                    </div>
+                  </div>
+                  <div className="bg-white rounded-xl border border-indigo-200/80 p-3">
+                    <div className="text-indigo-700 font-semibold">Trajectory RMSE / MAE</div>
+                    <div className="font-bold text-slate-900 text-base mt-0.5">
+                      {fmResults.group_cv.trajectory_rmse.toFixed(4)} / {fmResults.group_cv.trajectory_mae.toFixed(4)}
+                    </div>
+                    <div className="text-[10px] text-slate-500 mt-0.5">
+                      Beats 627 KB edge (0.9344 / 0.7518)
+                    </div>
+                  </div>
+                  <div className="bg-sky-50/70 rounded-xl border border-sky-200/80 p-3">
+                    <div className="text-sky-800 font-semibold">Zero-Shot ZAF MDAT (n={fmResults.external_zero_shot_zaf_mdat.n.toLocaleString()})</div>
+                    <div className="font-bold text-sky-950 text-base mt-0.5">
+                      {fmResults.external_zero_shot_zaf_mdat.transformer_only_auroc.toFixed(4)}
+                    </div>
+                    <div className="text-[10px] text-sky-800 mt-0.5">
+                      Transformer only · {fmResults.external_zero_shot_zaf_mdat.full_with_mono_skip_auroc.toFixed(4)} w/ mono skip
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {fmCorpus?.sources && (
                 <div className="overflow-x-auto bg-white rounded-xl border border-slate-200/80 p-3">
                   <table className="w-full text-[11px]">
@@ -328,7 +373,9 @@ export default function AnalyticsDashboard({ offlineMode }) {
                 </div>
               )}
               <p className="text-[11px] text-slate-500">
-                Status note: Pretraining &amp; fine-tuning metrics for SMILE-FM-65M will populate here once the Colab NVIDIA L4 GPU run finishes (<code>notebooks/SMILE_Colab_L4_Foundation_65M.ipynb</code>). Live triage currently runs on the verified 627 KB Stacked Monotone ONNX ensemble below.
+                {fmResults
+                  ? `Two-tier summary: SMILE-FM-65M (${fmResults.export.int8_mb} MB INT8 ONNX teacher, trained in ${fmResults.stage1_seconds}s Stage 1 on ${fmResults.gpu}) leads 4-country Macro LOCO (${fmResults.loco.macro_auroc} vs 0.7640 edge) and trajectory RMSE/MAE (${fmResults.group_cv.trajectory_rmse}/${fmResults.group_cv.trajectory_mae}); the 627 KB Stacked Monotone ONNX student remains active for ultra-lightweight offline/CPU triage.`
+                  : 'Status note: Pretraining & fine-tuning metrics for SMILE-FM-65M will populate here once the Colab NVIDIA L4 GPU run finishes.'}
               </p>
             </div>
           )}
@@ -395,6 +442,7 @@ export default function AnalyticsDashboard({ offlineMode }) {
                         <Bar dataKey="Rule" fill="#94a3b8" radius={[4, 4, 0, 0]} />
                         <Bar dataKey="CatBoost" fill="#0d9488" radius={[4, 4, 0, 0]} />
                         <Bar dataKey="Ensemble" fill="#4f46e5" radius={[4, 4, 0, 0]} />
+                        {fmResults && <Bar dataKey="SMILE-FM-65M" fill="#0ea5e9" radius={[4, 4, 0, 0]} />}
                       </BarChart>
                     </ResponsiveContainer>
                   </div>

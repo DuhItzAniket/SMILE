@@ -1,0 +1,89 @@
+{
+  "model_version": "smile-fm-65m-v1.0.0",
+  "total_parameters": 65012060,
+  "trainable_parameters": 65012060,
+  "gpu": "NVIDIA L4",
+  "stage1_epochs": 12,
+  "stage1_seconds": 3237.7,
+  "corpus_records": 363399,
+  "observed_tokens": 3650047,
+  "group_cv": {
+    "auroc": 0.7823,
+    "auprc": 0.4578,
+    "severe_auroc": 0.833,
+    "trajectory_rmse": 0.932,
+    "trajectory_mae": 0.7489
+  },
+  "loco": {
+    "pooled_auroc": 0.6962,
+    "macro_auroc": 0.7754,
+    "per_country": {
+      "COL": {
+        "n": 591,
+        "y_at_risk_pos": 12,
+        "y_severe_pos": 2,
+        "auroc": 0.8925,
+        "severe_auroc": 0.961,
+        "rmse": 1.1394
+      },
+      "JAM": {
+        "n": 446,
+        "y_at_risk_pos": 6,
+        "y_severe_pos": 0,
+        "auroc": 0.9485,
+        "severe_auroc": null,
+        "rmse": 0.852
+      },
+      "NLD": {
+        "n": 12182,
+        "y_at_risk_pos": 3065,
+        "y_severe_pos": 580,
+        "auroc": 0.6683,
+        "severe_auroc": 0.7525,
+        "rmse": 1.2897
+      },
+      "ZAF": {
+        "n": 527,
+        "y_at_risk_pos": 22,
+        "y_severe_pos": 2,
+        "auroc": 0.5922,
+        "severe_auroc": 0.8676,
+        "rmse": 1.0298
+      }
+    }
+  },
+  "external_zero_shot_zaf_mdat": {
+    "n": 1095,
+    "transformer_only_auroc": 0.7542,
+    "full_with_mono_skip_auroc": 0.9962,
+    "note": "ZAF Limpopo MDAT dev_delay labels held out from Stage 1 pretraining. Full eval maps unscaled mdat_*_daz tokens into monotonic skip slots."
+  },
+  "calibration": {
+    "platt_a": 0.65487,
+    "platt_b": -0.19401,
+    "mondrian_q0": 0.39171,
+    "mondrian_q1": 0.87119
+  },
+  "export": {
+    "fp16_pt_mb": 124.03,
+    "fp32_bytes": 257808962,
+    "int8_bytes": 75305443,
+    "int8_mb": 71.82,
+    "output_shapes": [
+      [
+        2
+      ],
+      [
+        2
+      ],
+      [
+        2,
+        2
+      ],
+      [
+        2,
+        4
+      ]
+    ]
+  }
+}

@@ -416,14 +416,40 @@ def write_model_spec(out_path: Path | None = None) -> dict:
         out_path = Path(__file__).resolve().parents[2] / "backend" / "app" / "artifacts" / "foundation_model_spec.json"
     model = SmileFoundationModel()
     spec = count_parameters(model)
-    spec["training_status"] = "architecture_and_corpus_verified_colab_l4_ready"
     spec["edge_student_version"] = "smile-global-ensemble-v2.0.0"
     spec["edge_student_onnx_bytes"] = 641610
-    spec["note"] = (
-        "All parameters are active weights verified by full backward gradient check. "
-        "Run notebooks/SMILE_Colab_L4_Foundation_65M.ipynb on an NVIDIA L4 GPU to pretrain & fine-tune "
-        "and populate smile_fm_65m_int8.onnx."
-    )
+    results_path = out_path.parent / "foundation_l4_results.json"
+    if results_path.exists():
+        res = json.loads(results_path.read_text(encoding="utf-8"))
+        spec["training_status"] = "trained_and_verified_nvidia_l4_gpu"
+        spec["l4_benchmark_highlights"] = {
+            "gpu": res.get("gpu"),
+            "stage1_epochs": res.get("stage1_epochs"),
+            "stage1_seconds": res.get("stage1_seconds"),
+            "group_cv_auroc": (res.get("group_cv") or {}).get("auroc"),
+            "group_cv_severe_auroc": (res.get("group_cv") or {}).get("severe_auroc"),
+            "trajectory_rmse": (res.get("group_cv") or {}).get("trajectory_rmse"),
+            "trajectory_mae": (res.get("group_cv") or {}).get("trajectory_mae"),
+            "loco_macro_auroc": (res.get("loco") or {}).get("macro_auroc"),
+            "loco_pooled_auroc": (res.get("loco") or {}).get("pooled_auroc"),
+            "zero_shot_zaf_mdat_transformer_auroc": (res.get("external_zero_shot_zaf_mdat") or {}).get("transformer_only_auroc"),
+            "zero_shot_zaf_mdat_full_auroc": (res.get("external_zero_shot_zaf_mdat") or {}).get("full_with_mono_skip_auroc"),
+            "int8_onnx_mb": (res.get("export") or {}).get("int8_mb"),
+            "fp16_pt_mb": (res.get("export") or {}).get("fp16_pt_mb"),
+        }
+        spec["note"] = (
+            "All 65,012,060 active parameters were pretrained on 363,399 real empirical records (15 open sources) "
+            "and fine-tuned on 13,746 longitudinal transitions using an NVIDIA L4 GPU. "
+            "Quantized INT8 ONNX (71.82 MB) and FP16 PyTorch checkpoints are stored in Google Drive (SMILE_FM_65M); "
+            "the 627 KB Stacked Monotone ONNX edge student remains active for ultra-lightweight CPU triage."
+        )
+    else:
+        spec["training_status"] = "architecture_and_corpus_verified_colab_l4_ready"
+        spec["note"] = (
+            "All parameters are active weights verified by full backward gradient check. "
+            "Run notebooks/SMILE_Colab_L4_Foundation_65M.ipynb on an NVIDIA L4 GPU to pretrain & fine-tune "
+            "and populate smile_fm_65m_int8.onnx."
+        )
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(spec, indent=2), encoding="utf-8")
     return spec
