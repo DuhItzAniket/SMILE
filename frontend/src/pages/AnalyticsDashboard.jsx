@@ -89,6 +89,8 @@ export default function AnalyticsDashboard({ offlineMode }) {
   const s2 = benchmarks?.study2_global_model;
   const s2Cohorts = benchmarks?.study2_cohort_summary;
   const s3 = benchmarks?.study3_cat_simulation;
+  const fmCorpus = benchmarks?.foundation_corpus_summary;
+  const fmSpec = benchmarks?.foundation_model_spec;
 
   const waterfallChart = (s1?.leakage_waterfall || []).map((w, i) => ({
     stage: `Stage ${i}`,
@@ -252,6 +254,85 @@ export default function AnalyticsDashboard({ offlineMode }) {
         </>
       ) : (
         <div className="space-y-6">
+          {/* Foundation Model Track: SMILE-FM-65M & Global Corpus */}
+          {(fmCorpus || fmSpec) && (
+            <div className="card p-6 space-y-4 border-teal-200/90 bg-gradient-to-br from-teal-50/50 via-white to-indigo-50/40">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="text-xs font-bold uppercase tracking-wider text-teal-800">
+                    Foundation Model Track · {fmSpec?.model_version || 'smile-fm-65m-v1.0.0'}
+                  </div>
+                  <h2 className="text-lg font-bold text-slate-900 mt-0.5">
+                    SMILE-FM-65M ({fmSpec ? `${fmSpec.millions_parameters}M Active Params` : '65.012M Active Params'}) &amp; {fmCorpus?.n_sources ?? 15}-Source Global Corpus
+                  </h2>
+                  <p className="text-xs text-slate-600 mt-1">
+                    Two-tier architecture: <strong>SMILE-FM-65M</strong> bidirectional clinical/GSED Transformer teacher (all parameters verified gradient-active) paired with the shipped <strong>627 KB</strong> Stacked Monotone ONNX edge student.
+                  </p>
+                </div>
+                <span className="inline-flex items-center px-3 py-1 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-900 border border-amber-200">
+                  Architecture &amp; Corpus Verified · Colab L4 Ready
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center text-xs">
+                <div className="bg-white rounded-xl border border-slate-200/80 p-3">
+                  <div className="text-slate-400">Active Parameters</div>
+                  <div className="font-bold text-slate-900 text-base mt-0.5">
+                    {fmSpec ? fmSpec.total_parameters.toLocaleString() : '—'}
+                  </div>
+                </div>
+                <div className="bg-white rounded-xl border border-slate-200/80 p-3">
+                  <div className="text-slate-400">Global Real Records</div>
+                  <div className="font-bold text-teal-800 text-base mt-0.5">
+                    {fmCorpus ? fmCorpus.total_records.toLocaleString() : '—'}
+                  </div>
+                </div>
+                <div className="bg-white rounded-xl border border-slate-200/80 p-3">
+                  <div className="text-slate-400">Observed Tokens</div>
+                  <div className="font-bold text-indigo-800 text-base mt-0.5">
+                    {fmCorpus ? fmCorpus.total_observed_tokens.toLocaleString() : '—'}
+                  </div>
+                </div>
+                <div className="bg-white rounded-xl border border-slate-200/80 p-3">
+                  <div className="text-slate-400">Open Data Sources</div>
+                  <div className="font-bold text-slate-900 text-base mt-0.5">
+                    {fmCorpus ? `${fmCorpus.n_sources} (0 synthetic)` : '—'}
+                  </div>
+                </div>
+              </div>
+
+              {fmCorpus?.sources && (
+                <div className="overflow-x-auto bg-white rounded-xl border border-slate-200/80 p-3">
+                  <table className="w-full text-[11px]">
+                    <thead className="text-slate-400 uppercase border-b border-slate-100">
+                      <tr>
+                        <th className="py-1.5 text-start">Source</th>
+                        <th className="text-start">Scope</th>
+                        <th className="text-end">Records</th>
+                        <th className="text-end">Avg Tokens</th>
+                        <th className="text-start ps-3">License</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {fmCorpus.sources.map((src) => (
+                        <tr key={src.source_id}>
+                          <td className="py-1.5 font-mono text-slate-800">{src.name}</td>
+                          <td className="text-slate-600">{src.countries}</td>
+                          <td className="text-end font-semibold text-slate-900">{src.n_records.toLocaleString()}</td>
+                          <td className="text-end text-slate-600">{src.avg_tokens_per_record}</td>
+                          <td className="ps-3 text-slate-500">{src.license}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              <p className="text-[11px] text-slate-500">
+                Status note: Pretraining &amp; fine-tuning metrics for SMILE-FM-65M will populate here once the Colab NVIDIA L4 GPU run finishes (<code>notebooks/SMILE_Colab_L4_Foundation_65M.ipynb</code>). Live triage currently runs on the verified 627 KB Stacked Monotone ONNX ensemble below.
+              </p>
+            </div>
+          )}
+
           {/* Study 1: Leakage Audit */}
           {s1 && (
             <div className="card p-6 space-y-4 border-amber-200/80">

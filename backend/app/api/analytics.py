@@ -125,6 +125,8 @@ def research_benchmarks(_user: User = Depends(get_current_user)):
         "study2_cohort_summary": _load_json_artifact("cohort_summary.json"),
         "study3_cat_simulation": _load_json_artifact("cat_simulation_results.json"),
         "model_bundle_meta": _load_json_artifact("model_bundle.json"),
+        "foundation_corpus_summary": _load_json_artifact("foundation_corpus_summary.json"),
+        "foundation_model_spec": _load_json_artifact("foundation_model_spec.json"),
     }
 
 

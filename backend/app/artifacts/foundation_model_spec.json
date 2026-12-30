@@ -1,0 +1,32 @@
+{
+  "model_version": "smile-fm-65m-v1.0.0",
+  "total_parameters": 65012060,
+  "trainable_parameters": 65012060,
+  "millions_parameters": 65.012,
+  "config": {
+    "vocab_size": 4608,
+    "n_modalities": 8,
+    "d_model": 768,
+    "n_heads": 12,
+    "n_layers": 8,
+    "d_ff": 2048,
+    "n_fourier_freqs": 64,
+    "n_mono_features": 8,
+    "dropout": 0.05,
+    "max_seq_len": 32,
+    "model_version": "smile-fm-65m-v1.0.0"
+  },
+  "breakdown": {
+    "token_embed": 3538944,
+    "value_encoder": 696640,
+    "cls_and_norms": 3072,
+    "transformer_blocks": 56635392,
+    "per_transformer_block": 7079424,
+    "cross_modal_pooler": 2361600,
+    "task_heads_and_mono_skips": 1776412
+  },
+  "training_status": "architecture_and_corpus_verified_colab_l4_ready",
+  "edge_student_version": "smile-global-ensemble-v2.0.0",
+  "edge_student_onnx_bytes": 641610,
+  "note": "All parameters are active weights verified by full backward gradient check. Run notebooks/SMILE_Colab_L4_Foundation_65M.ipynb on an NVIDIA L4 GPU to pretrain & fine-tune and populate smile_fm_65m_int8.onnx."
+}

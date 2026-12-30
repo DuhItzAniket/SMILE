@@ -1,0 +1,95 @@
+"""Pure ONNX Runtime loader for SMILE-FM-65M (INT8 Foundation Teacher).
+
+Zero dependency on PyTorch inside the API container — when `smile_fm_65m_int8.onnx`
+is present in `artifacts_dir` (downloaded after Colab L4 GPU pretraining), this
+service runs quantized CPU inference alongside the 627 KB edge student ensemble.
+When absent, it returns None cleanly so the API serves via the shipped edge bundle.
+"""
+
+from __future__ import annotations
+
+import json
+from functools import lru_cache
+from pathlib import Path
+
+import numpy as np
+import onnxruntime as ort
+from scipy.special import expit
+
+from app.config import get_settings
+
+FOUNDATION_ONNX_NAME = "smile_fm_65m_int8.onnx"
+FOUNDATION_SPEC_NAME = "foundation_model_spec.json"
+
+
+class FoundationOnnxPredictor:
+    def __init__(self, artifacts_dir: Path):
+        onnx_path = artifacts_dir / FOUNDATION_ONNX_NAME
+        if not onnx_path.exists():
+            raise FileNotFoundError(f"Foundation ONNX model not found: {onnx_path}")
+        self.onnx_path = onnx_path
+        self.onnx_bytes = onnx_path.stat().st_size
+
+        spec_path = artifacts_dir / FOUNDATION_SPEC_NAME
+        self.spec: dict = (
+            json.loads(spec_path.read_text(encoding="utf-8"))
+            if spec_path.exists()
+            else {}
+        )
+        self.model_version = str(self.spec.get("model_version", "smile-fm-65m-v1.0.0"))
+        self.total_parameters = int(self.spec.get("total_parameters", 65_012_060))
+        self.max_seq_len = int((self.spec.get("config") or {}).get("max_seq_len", 32))
+        self.session = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])
+
+    def predict_batch(
+        self,
+        token_ids: np.ndarray,
+        values: np.ndarray,
+        modalities: np.ndarray,
+        mask: np.ndarray,
+        mono_feats: np.ndarray,
+    ) -> dict[str, np.ndarray]:
+        outputs = self.session.run(
+            None,
+            {
+                "token_ids": np.asarray(token_ids, dtype=np.int64),
+                "values": np.asarray(values, dtype=np.float32),
+                "modalities": np.asarray(modalities, dtype=np.int64),
+                "mask": np.asarray(mask, dtype=bool),
+                "mono_feats": np.asarray(mono_feats, dtype=np.float32),
+            },
+        )
+        at_risk_logit, severe_logit, traj_pred, malnut_logits = outputs
+        return {
+            "at_risk_prob": expit(np.asarray(at_risk_logit, dtype=np.float64)),
+            "severe_prob": expit(np.asarray(severe_logit, dtype=np.float64)),
+            "trajectory_pred": np.asarray(traj_pred, dtype=np.float64),
+            "malnutrition_probs": expit(np.asarray(malnut_logits, dtype=np.float64)),
+        }
+
+
+@lru_cache(maxsize=1)
+def get_foundation_predictor() -> FoundationOnnxPredictor | None:
+    settings = get_settings()
+    artifacts_dir = Path(settings.artifacts_dir)
+    if not (artifacts_dir / FOUNDATION_ONNX_NAME).exists():
+        return None
+    try:
+        return FoundationOnnxPredictor(artifacts_dir)
+    except Exception:
+        return None
+
+
+def get_foundation_status() -> dict:
+    """Return lightweight status metadata for /health without requiring the binary checkpoint."""
+    settings = get_settings()
+    artifacts_dir = Path(settings.artifacts_dir)
+    spec_path = artifacts_dir / FOUNDATION_SPEC_NAME
+    onnx_exists = (artifacts_dir / FOUNDATION_ONNX_NAME).exists()
+    spec = json.loads(spec_path.read_text(encoding="utf-8")) if spec_path.exists() else None
+    return {
+        "foundation_model_loaded": onnx_exists and get_foundation_predictor() is not None,
+        "foundation_model_version": (spec or {}).get("model_version"),
+        "foundation_parameters": (spec or {}).get("total_parameters"),
+        "foundation_training_status": (spec or {}).get("training_status"),
+    }

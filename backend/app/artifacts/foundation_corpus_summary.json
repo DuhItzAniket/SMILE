@@ -1,0 +1,237 @@
+{
+  "generated_at": "2026-12-30T19:59:42.545054+00:00",
+  "vocab_size": 4608,
+  "max_seq_len": 32,
+  "n_sources": 15,
+  "total_records": 363399,
+  "total_observed_tokens": 3650047,
+  "target_counts": {
+    "stunting": 28021,
+    "wasting": 17276,
+    "anemia": 21700,
+    "underweight": 17502,
+    "dev_delay": 27427,
+    "epi_risk_norm": 292301
+  },
+  "sources": [
+    {
+      "source_id": 0,
+      "name": "childdevdata_v1.1",
+      "n_records": 28465,
+      "avg_tokens_per_record": 22.09,
+      "labeled_targets": {
+        "dev_delay": 26332
+      },
+      "license": "CC BY 4.0",
+      "countries": "8 (CHL, CHN, COL, ECU, JAM, MDG, NLD, ZAF)",
+      "doi": "10.5281/zenodo.4700229"
+    },
+    {
+      "source_id": 1,
+      "name": "cdc_nhanes_2011_2023",
+      "n_records": 18549,
+      "avg_tokens_per_record": 12.38,
+      "labeled_targets": {
+        "stunting": 5621,
+        "wasting": 5607,
+        "anemia": 13325,
+        "underweight": 5662
+      },
+      "license": "US Public Domain",
+      "countries": "USA (5 cycles 2011\u20132023)",
+      "url": "https://wwwn.cdc.gov/nchs/nhanes/",
+      "sha256_prefix": [
+        "4814bfc3047e",
+        "fd5e9fc6e6aa",
+        "d31da84e1421",
+        "8d675e42d882",
+        "44440c416d9a"
+      ]
+    },
+    {
+      "source_id": 2,
+      "name": "zenodo_drc_dhs_2023_24",
+      "n_records": 10745,
+      "avg_tokens_per_record": 14.5,
+      "labeled_targets": {
+        "stunting": 10745,
+        "wasting": 10678,
+        "underweight": 10740
+      },
+      "license": "CC BY 4.0",
+      "countries": "COD (DHS 2023\u201324)",
+      "doi": "10.5281/zenodo.23866748",
+      "sha256_prefix": "77207302a678"
+    },
+    {
+      "source_id": 3,
+      "name": "zenodo_chn_qinghai_yyb",
+      "n_records": 8421,
+      "avg_tokens_per_record": 10.98,
+      "labeled_targets": {
+        "stunting": 8360,
+        "anemia": 8375
+      },
+      "license": "CC0",
+      "countries": "CHN (Qinghai 6\u201323m)",
+      "doi": "10.5281/zenodo.5023569",
+      "sha256_prefix": "fb1941f04d45"
+    },
+    {
+      "source_id": 4,
+      "name": "zenodo_mmr_stunting_wash",
+      "n_records": 1207,
+      "avg_tokens_per_record": 8.29,
+      "labeled_targets": {
+        "stunting": 1207
+      },
+      "license": "CC0",
+      "countries": "MMR (Under-5)",
+      "doi": "10.5281/zenodo.10015315",
+      "sha256_prefix": "8eeff5b4d6d6"
+    },
+    {
+      "source_id": 5,
+      "name": "zenodo_nga_double_burden",
+      "n_records": 1200,
+      "avg_tokens_per_record": 13.98,
+      "labeled_targets": {},
+      "license": "CC0",
+      "countries": "NGA (2 states)",
+      "doi": "10.5281/zenodo.5567910",
+      "sha256_prefix": "9bd64ba8bd68"
+    },
+    {
+      "source_id": 6,
+      "name": "zenodo_zaf_limpopo_chw_ecd",
+      "n_records": 1095,
+      "avg_tokens_per_record": 13.79,
+      "labeled_targets": {
+        "stunting": 1095,
+        "dev_delay": 1095
+      },
+      "license": "CC0",
+      "countries": "ZAF (Limpopo MDAT)",
+      "doi": "10.5281/zenodo.7826761",
+      "sha256_prefix": "93928b89a6a2"
+    },
+    {
+      "source_id": 7,
+      "name": "zenodo_mli_irc_cmam",
+      "n_records": 420,
+      "avg_tokens_per_record": 16.01,
+      "labeled_targets": {
+        "stunting": 328,
+        "wasting": 329,
+        "underweight": 420
+      },
+      "license": "CC BY 4.0",
+      "countries": "MLI (IRC CMAM)",
+      "doi": "10.5281/zenodo.7938179",
+      "sha256_prefix": "2c81f63b4396"
+    },
+    {
+      "source_id": 8,
+      "name": "zenodo_zmb_chw_bsid",
+      "n_records": 377,
+      "avg_tokens_per_record": 11.77,
+      "labeled_targets": {
+        "stunting": 359,
+        "wasting": 356,
+        "underweight": 374
+      },
+      "license": "CC0",
+      "countries": "ZMB (BSID/MICS)",
+      "doi": "10.5281/zenodo.4947709",
+      "sha256_prefix": "8bc6cb7ef2a7"
+    },
+    {
+      "source_id": 9,
+      "name": "zenodo_tza_arusha_endip",
+      "n_records": 306,
+      "avg_tokens_per_record": 14.0,
+      "labeled_targets": {
+        "stunting": 306,
+        "wasting": 306,
+        "underweight": 306
+      },
+      "license": "CC BY 4.0",
+      "countries": "TZA (Arusha ENDIP)",
+      "doi": "10.5281/zenodo.22209146",
+      "sha256_prefix": "384d191a6956"
+    },
+    {
+      "source_id": 10,
+      "name": "unicef_sdmx_nutrition",
+      "n_records": 251822,
+      "avg_tokens_per_record": 9.0,
+      "labeled_targets": {
+        "epi_risk_norm": 251822
+      },
+      "license": "CC BY 4.0",
+      "countries": "219 economies",
+      "url": "https://sdmx.data.unicef.org/ws/public/sdmxapi/rest/data/UNICEF,NUTRITION,1.0/.NT_ANT_HAZ_NE2+NT_ANT_WHZ_NE2+NT_ANT_WHZ_NE3+NT_ANT_WAZ_NE2..?format=csv",
+      "sha256_prefix": "ab76f4b7d4e0"
+    },
+    {
+      "source_id": 11,
+      "name": "unicef_sdmx_ecd",
+      "n_records": 12600,
+      "avg_tokens_per_record": 8.0,
+      "labeled_targets": {
+        "epi_risk_norm": 12600
+      },
+      "license": "CC BY 4.0",
+      "countries": "228 economies",
+      "url": "https://sdmx.data.unicef.org/ws/public/sdmxapi/rest/data/UNICEF,ECD,1.0/all?format=csv",
+      "sha256_prefix": "fcf6cfa65549"
+    },
+    {
+      "source_id": 12,
+      "name": "ifrc_redcross_appeals",
+      "n_records": 3330,
+      "avg_tokens_per_record": 5.84,
+      "labeled_targets": {
+        "epi_risk_norm": 3211
+      },
+      "license": "CC BY 4.0 / IFRC Open Data",
+      "countries": "165 countries (Red Cross/Red Crescent)",
+      "url": "https://data.humdata.org/dataset/db9eb2a2-c223-4d7f-a6a1-61d27da48ab9/resource/52f38260-b4ec-452a-804a-65ccdd019b53/download/appeals_data_global.csv",
+      "sha256_prefix": "5698cd7fd38e"
+    },
+    {
+      "source_id": 13,
+      "name": "hdx_ipc_acute_malnutrition",
+      "n_records": 487,
+      "avg_tokens_per_record": 4.17,
+      "labeled_targets": {
+        "epi_risk_norm": 293
+      },
+      "license": "CC BY 4.0 / HDX IPC",
+      "countries": "SOM, MOZ, HTI, SSD",
+      "url": "https://data.humdata.org/",
+      "sha256_prefix": [
+        "55ebaef942ab",
+        "b526bbadeba3",
+        "7e859c6784b6",
+        "fae076218929"
+      ]
+    },
+    {
+      "source_id": 14,
+      "name": "unicef_who_wb_jme_2025",
+      "n_records": 24375,
+      "avg_tokens_per_record": 4.0,
+      "labeled_targets": {
+        "epi_risk_norm": 24375
+      },
+      "license": "CC BY 4.0",
+      "countries": "UNICEF/WHO/WB JME 2025 global",
+      "doi": "10.5281/zenodo.18851525",
+      "sha256_prefix": "451b37882cc6"
+    }
+  ],
+  "corpus_npz_bytes": 5516107,
+  "finetune_npz_bytes": 507697,
+  "finetune_transitions": 13746
+}

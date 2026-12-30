@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api import analytics, assessments, audit, auth, children, copilot, fhir, referrals, sync
 from app.config import get_settings
 from app.db.session import SessionLocal, init_db
+from app.services.foundation_predictor import get_foundation_status
 from app.services.onnx_predictor import get_predictor
 from app.services.seed import seed_demo_data
 
@@ -90,6 +91,7 @@ def create_app() -> FastAPI:
             "onnx_model_loaded": pred is not None,
             "model_version": pred.model_version if pred else None,
             "ensemble_members": [n for n, _, _, _ in pred.members] if pred else [],
+            **get_foundation_status(),
         }
 
     return application
