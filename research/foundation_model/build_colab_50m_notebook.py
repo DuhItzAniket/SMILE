@@ -175,7 +175,7 @@ all_tids = corpus["token_ids"].astype(np.int64)
 all_vals = corpus["values"].astype(np.float32)
 all_mods = corpus["modalities"].astype(np.int64)
 all_mask = corpus["mask"].astype(bool)
-all_tgts = corpus["targets"].astype(np.float32)
+all_tgts = (corpus["domain_targets"] if "domain_targets" in corpus else corpus["targets"]).astype(np.float32)
 all_tmask = corpus["target_mask"].astype(np.float32).copy()
 all_src = corpus["source_id"].astype(np.int64)
 
@@ -220,6 +220,7 @@ optimizer = torch.optim.AdamW(
     [{"params": decay_p, "weight_decay": WEIGHT_DECAY}, {"params": nodecay_p, "weight_decay": 0.0}],
     lr=LR, betas=(0.9, 0.95)
 )
+scaler = torch.amp.GradScaler("cuda", enabled=(AMP_DTYPE == torch.float16))
 total_steps = STAGE1_EPOCHS * len(tr_loader)
 warmup_steps = max(50, int(0.06 * total_steps))
 def lr_lambda(step):
@@ -242,23 +243,29 @@ def compute_stage1_loss(batch, is_train=True):
     vals_in = vals.masked_fill(corrupt, 0.0)
     out = model(tids, vals_in, mods, mask)
 
+    # Compute losses strictly in float32 for numerical stability across bf16/fp16
+    mcm_out = out["mcm_out"].float()
+    mal_logits = out["malnutrition_logits"].float()
+    at_risk_logit = out["at_risk_logit"].float()
+    traj_pred = out["trajectory_pred"].float()
+
     # 1. Heteroscedastic Gaussian NLL on corrupted positions
-    mu = out["mcm_out"][..., 0]
-    log_var = out["mcm_out"][..., 1].clamp(-4.0, 4.0)
+    mu = mcm_out[..., 0]
+    log_var = mcm_out[..., 1].clamp(-4.0, 4.0)
     nll = 0.5 * (torch.exp(-log_var) * (mu - vals).pow(2) + log_var)
     loss_mcm = (nll * corrupt.float()).sum() / corrupt.float().sum().clamp_min(1.0)
 
     # 2. Multi-label malnutrition & anemia [0..3]
     mal_mask = tmask[:, :4]
-    loss_mal = (bce(out["malnutrition_logits"], tgts[:, :4]) * mal_mask).sum() / mal_mask.sum().clamp_min(1.0)
+    loss_mal = (bce(mal_logits, tgts[:, :4]) * mal_mask).sum() / mal_mask.sum().clamp_min(1.0)
 
     # 3. Developmental delay auxiliary signal [4]
     dev_mask = tmask[:, 4]
-    loss_dev = (bce(out["at_risk_logit"], tgts[:, 4]) * dev_mask).sum() / dev_mask.sum().clamp_min(1.0)
+    loss_dev = (bce(at_risk_logit, tgts[:, 4]) * dev_mask).sum() / dev_mask.sum().clamp_min(1.0)
 
     # 4. Global epidemiological / humanitarian burden [5]
     epi_mask = tmask[:, 5]
-    loss_epi = (huber(torch.sigmoid(out["trajectory_pred"][:, 1]), tgts[:, 5]) * epi_mask).sum() / epi_mask.sum().clamp_min(1.0)
+    loss_epi = (huber(torch.sigmoid(traj_pred[:, 1]), tgts[:, 5]) * epi_mask).sum() / epi_mask.sum().clamp_min(1.0)
 
     total = loss_mcm + 1.0 * loss_mal + 0.5 * loss_dev + 0.5 * loss_epi
     return total, float(loss_mcm), float(loss_mal), float(loss_dev), float(loss_epi)
@@ -273,9 +280,11 @@ for epoch in range(1, STAGE1_EPOCHS + 1):
         optimizer.zero_grad(set_to_none=True)
         with torch.amp.autocast("cuda", dtype=AMP_DTYPE):
             loss, *_ = compute_stage1_loss(batch, is_train=True)
-        loss.backward()
+        scaler.scale(loss).backward()
+        scaler.unscale_(optimizer)
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
-        optimizer.step()
+        scaler.step(optimizer)
+        scaler.update()
         scheduler.step()
         ep_loss += float(loss)
     tr_avg = ep_loss / len(tr_loader)
@@ -302,6 +311,9 @@ print(f"Stage 1 pretraining complete in {stage1_sec}s!")
 
 pretrained_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
 torch.save({"state_dict": pretrained_state, "config": model.cfg.to_dict(), "history": history}, DRIVE_DIR / "smile_fm_65m_pretrained_fp16.pt")
+
+del optimizer, scaler
+torch.cuda.empty_cache()
 
 fig, ax = plt.subplots(figsize=(8, 4))
 ax.plot(history["epoch"], history["train_loss"], label="Train total loss", marker="o")
@@ -331,6 +343,11 @@ y_next = ft["next_daz_corrected"].astype(np.float32)
 groups = ft["child_uid"].astype(str)
 countries = ft["country"].astype(str)
 
+def safe_auroc(y_true, y_prob):
+    if len(np.unique(y_true)) < 2:
+        return None
+    return float(roc_auc_score(y_true, y_prob))
+
 def make_llrd_optimizer(m, base_lr=1e-4, decay=0.85, wd=0.02):
     groups_opt = []
     n_l = len(m.blocks)
@@ -349,10 +366,11 @@ def make_llrd_optimizer(m, base_lr=1e-4, decay=0.85, wd=0.02):
     groups_opt.append({"params": head_p, "lr": base_lr, "weight_decay": wd})
     return torch.optim.AdamW(groups_opt, betas=(0.9, 0.95))
 
-def finetune_fold(tr_idx, va_idx, epochs=6, bs=256):
+def finetune_fold(tr_idx, va_idx, epochs=6, bs=256, val_bs=1024):
     m = SmileFoundationModel().to(device)
     m.load_state_dict(pretrained_state, strict=True)
     opt = make_llrd_optimizer(m, base_lr=1.5e-4, decay=0.85)
+    scaler_ft = torch.amp.GradScaler("cuda", enabled=(AMP_DTYPE == torch.float16))
     bce_f = torch.nn.BCEWithLogitsLoss()
     huber_f = torch.nn.SmoothL1Loss()
 
@@ -363,13 +381,6 @@ def finetune_fold(tr_idx, va_idx, epochs=6, bs=256):
         torch.from_numpy(y_sev[tr_idx].astype(np.float32)), torch.from_numpy(y_next[tr_idx]),
     )
     tr_dl = DataLoader(tr_ds, batch_size=bs, shuffle=True)
-    va_t = (
-        torch.from_numpy(ft_tids[va_idx]).to(device),
-        torch.from_numpy(ft_vals[va_idx]).to(device),
-        torch.from_numpy(ft_mods[va_idx]).to(device),
-        torch.from_numpy(ft_mask[va_idx]).to(device),
-        torch.from_numpy(ft_mono[va_idx]).to(device),
-    )
 
     best_auc, best_probs, best_sev, best_traj, best_state = -1.0, None, None, None, None
     for ep in range(epochs):
@@ -381,21 +392,42 @@ def finetune_fold(tr_idx, va_idx, epochs=6, bs=256):
             opt.zero_grad(set_to_none=True)
             with torch.amp.autocast("cuda", dtype=AMP_DTYPE):
                 o = m(tids_b, vals_b, mods_b, msk_b, mono_b)
-                loss = bce_f(o["at_risk_logit"], yr_b) + 0.5 * bce_f(o["severe_logit"], ys_b) + 0.4 * huber_f(o["trajectory_pred"][:, 0], yn_b)
-            loss.backward()
+                loss = (
+                    bce_f(o["at_risk_logit"].float(), yr_b)
+                    + 0.5 * bce_f(o["severe_logit"].float(), ys_b)
+                    + 0.4 * huber_f(o["trajectory_pred"][:, 0].float(), yn_b)
+                )
+            scaler_ft.scale(loss).backward()
+            scaler_ft.unscale_(opt)
             torch.nn.utils.clip_grad_norm_(m.parameters(), 1.0)
-            opt.step()
+            scaler_ft.step(opt)
+            scaler_ft.update()
 
         m.eval()
+        vp_list, vs_list, vt_list = [], [], []
         with torch.no_grad(), torch.amp.autocast("cuda", dtype=AMP_DTYPE):
-            vo = m(*va_t)
-            vp = torch.sigmoid(vo["at_risk_logit"].float()).cpu().numpy()
-            vs = torch.sigmoid(vo["severe_logit"].float()).cpu().numpy()
-            vt = vo["trajectory_pred"][:, 0].float().cpu().numpy()
-        auc = roc_auc_score(y_risk[va_idx], vp) if len(np.unique(y_risk[va_idx])) > 1 else 0.5
+            for start in range(0, len(va_idx), val_bs):
+                sl = va_idx[start:start + val_bs]
+                vo = m(
+                    torch.from_numpy(ft_tids[sl]).to(device),
+                    torch.from_numpy(ft_vals[sl]).to(device),
+                    torch.from_numpy(ft_mods[sl]).to(device),
+                    torch.from_numpy(ft_mask[sl]).to(device),
+                    torch.from_numpy(ft_mono[sl]).to(device),
+                )
+                vp_list.append(torch.sigmoid(vo["at_risk_logit"].float()).cpu().numpy())
+                vs_list.append(torch.sigmoid(vo["severe_logit"].float()).cpu().numpy())
+                vt_list.append(vo["trajectory_pred"][:, 0].float().cpu().numpy())
+        vp = np.concatenate(vp_list)
+        vs = np.concatenate(vs_list)
+        vt = np.concatenate(vt_list)
+        auc_opt = safe_auroc(y_risk[va_idx], vp)
+        auc = auc_opt if auc_opt is not None else 0.5
         if auc > best_auc:
             best_auc, best_probs, best_sev, best_traj = auc, vp, vs, vt
             best_state = {k: v.detach().cpu().clone() for k, v in m.state_dict().items()}
+    del m, opt, scaler_ft
+    torch.cuda.empty_cache()
     return best_probs, best_sev, best_traj, best_state
 
 # 5-Fold Child-Grouped CV
@@ -406,7 +438,11 @@ oof_t = np.zeros(len(y_next), dtype=np.float64)
 for fold, (tr_i, va_i) in enumerate(gkf.split(ft_tids, y_risk, groups), 1):
     vp, vs, vt, _ = finetune_fold(tr_i, va_i, epochs=6)
     oof_p[va_i], oof_s[va_i], oof_t[va_i] = vp, vs, vt
-    print(f"GroupCV Fold {fold}: AUROC={roc_auc_score(y_risk[va_i], vp):.4f} | Sev={roc_auc_score(y_sev[va_i], vs):.4f} | RMSE={math.sqrt(mean_squared_error(y_next[va_i], vt)):.4f}")
+    f_auc = safe_auroc(y_risk[va_i], vp)
+    f_sev = safe_auroc(y_sev[va_i], vs)
+    sev_str = f"{f_sev:.4f}" if f_sev is not None else "n/a (0 pos)"
+    auc_str = f"{f_auc:.4f}" if f_auc is not None else "n/a"
+    print(f"GroupCV Fold {fold}: AUROC={auc_str} | Sev={sev_str} | RMSE={math.sqrt(mean_squared_error(y_next[va_i], vt)):.4f}")
 
 cv_auc = float(roc_auc_score(y_risk, oof_p))
 cv_auprc = float(average_precision_score(y_risk, oof_p))
@@ -422,14 +458,23 @@ for cc in sorted(np.unique(countries)):
     va_i = np.where(countries == cc)[0]
     tr_i = np.where(countries != cc)[0]
     vp, vs, vt, _ = finetune_fold(tr_i, va_i, epochs=6)
-    raw_auc = float(roc_auc_score(y_risk[va_i], vp))
-    # Platt recalibration check (leave-half-out intercept+slope simulation)
-    loco_results[cc] = {"n": int(len(va_i)), "auroc": round(raw_auc, 4), "severe_auroc": round(float(roc_auc_score(y_sev[va_i], vs)), 4), "rmse": round(float(math.sqrt(mean_squared_error(y_next[va_i], vt))), 4)}
+    raw_auc = safe_auroc(y_risk[va_i], vp)
+    sev_auc = safe_auroc(y_sev[va_i], vs)
+    loco_results[cc] = {
+        "n": int(len(va_i)),
+        "y_at_risk_pos": int(y_risk[va_i].sum()),
+        "y_severe_pos": int(y_sev[va_i].sum()),
+        "auroc": round(raw_auc, 4) if raw_auc is not None else None,
+        "severe_auroc": round(sev_auc, 4) if sev_auc is not None else None,
+        "rmse": round(float(math.sqrt(mean_squared_error(y_next[va_i], vt))), 4),
+    }
     loco_all_y.append(y_risk[va_i]); loco_all_p.append(vp)
-    print(f"LOCO {cc} (n={len(va_i):,}): AUROC={raw_auc:.4f} | Severe={loco_results[cc]['severe_auroc']:.4f} | RMSE={loco_results[cc]['rmse']:.4f}")
+    auc_str = f"{raw_auc:.4f}" if raw_auc is not None else "n/a (0 pos)"
+    sev_str = f"{sev_auc:.4f}" if sev_auc is not None else "n/a (0 pos)"
+    print(f"LOCO {cc} (n={len(va_i):,}): AUROC={auc_str} | Severe={sev_str} | RMSE={loco_results[cc]['rmse']:.4f}")
 
 loco_pooled = float(roc_auc_score(np.concatenate(loco_all_y), np.concatenate(loco_all_p)))
-loco_macro = float(np.mean([v["auroc"] for v in loco_results.values()]))
+loco_macro = float(np.mean([v["auroc"] for v in loco_results.values() if v["auroc"] is not None]))
 print(f">>> LOCO Pooled AUROC={loco_pooled:.4f} | Macro AUROC={loco_macro:.4f}")
 
 # Train final full longitudinal model (90/10 child-grouped split for Platt + Mondrian 90% calibration)
