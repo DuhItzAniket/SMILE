@@ -1,0 +1,173 @@
+{
+  "generated_at": "2026-12-30T18:42:39.322634+00:00",
+  "source": "childdevdata v1.1.0 (CC BY 4.0, DOI: 10.5281/zenodo.4700229)",
+  "dscore_key": "gsed2406",
+  "reference_population": "preliminary_standards",
+  "total_visits_raw": 28465,
+  "total_unique_children": 10831,
+  "total_countries": 8,
+  "total_longitudinal_pairs": 13746,
+  "total_longitudinal_children": 3445,
+  "total_longitudinal_countries": 4,
+  "vectorized_vs_scalar_max_abs_diff": 0.0,
+  "cohorts": [
+    {
+      "cohort": "gcdg_chl_1",
+      "country": "CHL",
+      "n_rows": 2139,
+      "n_children": 2139,
+      "n_calibrated_items": 53,
+      "n_valid_daz_visits": 2020,
+      "age_months_min": 5.9,
+      "age_months_max": 20.7,
+      "daz_mean": 0.619,
+      "pct_daz_lt_neg1": 3.0
+    },
+    {
+      "cohort": "gcdg_chn",
+      "country": "CHN",
+      "n_rows": 990,
+      "n_children": 990,
+      "n_calibrated_items": 52,
+      "n_valid_daz_visits": 982,
+      "age_months_min": 16.9,
+      "age_months_max": 22.0,
+      "daz_mean": 0.187,
+      "pct_daz_lt_neg1": 2.1
+    },
+    {
+      "cohort": "gcdg_col_lt42m",
+      "country": "COL",
+      "n_rows": 1311,
+      "n_children": 1311,
+      "n_calibrated_items": 219,
+      "n_valid_daz_visits": 1310,
+      "age_months_min": 5.7,
+      "age_months_max": 42.8,
+      "daz_mean": 0.84,
+      "pct_daz_lt_neg1": 6.1
+    },
+    {
+      "cohort": "gcdg_col_lt45m",
+      "country": "COL",
+      "n_rows": 1335,
+      "n_children": 707,
+      "n_calibrated_items": 151,
+      "n_valid_daz_visits": 1298,
+      "age_months_min": 10.0,
+      "age_months_max": 45.0,
+      "daz_mean": 1.081,
+      "pct_daz_lt_neg1": 6.1
+    },
+    {
+      "cohort": "gcdg_ecu",
+      "country": "ECU",
+      "n_rows": 667,
+      "n_children": 667,
+      "n_calibrated_items": 13,
+      "n_valid_daz_visits": 294,
+      "age_months_min": 0.0,
+      "age_months_max": 35.0,
+      "daz_mean": -0.286,
+      "pct_daz_lt_neg1": 26.2
+    },
+    {
+      "cohort": "gcdg_jam_lbw",
+      "country": "JAM",
+      "n_rows": 443,
+      "n_children": 226,
+      "n_calibrated_items": 74,
+      "n_valid_daz_visits": 443,
+      "age_months_min": 13.7,
+      "age_months_max": 25.4,
+      "daz_mean": 0.54,
+      "pct_daz_lt_neg1": 2.3
+    },
+    {
+      "cohort": "gcdg_jam_stunted",
+      "country": "JAM",
+      "n_rows": 477,
+      "n_children": 159,
+      "n_calibrated_items": 90,
+      "n_valid_daz_visits": 388,
+      "age_months_min": 9.1,
+      "age_months_max": 49.6,
+      "daz_mean": 0.995,
+      "pct_daz_lt_neg1": 4.9
+    },
+    {
+      "cohort": "gcdg_mdg",
+      "country": "MDG",
+      "n_rows": 205,
+      "n_children": 205,
+      "n_calibrated_items": 9,
+      "n_valid_daz_visits": 178,
+      "age_months_min": 33.9,
+      "age_months_max": 42.9,
+      "daz_mean": -0.227,
+      "pct_daz_lt_neg1": 19.1
+    },
+    {
+      "cohort": "gcdg_nld_smocc",
+      "country": "NLD",
+      "n_rows": 16722,
+      "n_children": 2038,
+      "n_calibrated_items": 46,
+      "n_valid_daz_visits": 14814,
+      "age_months_min": 0.6,
+      "age_months_max": 33.3,
+      "daz_mean": -0.135,
+      "pct_daz_lt_neg1": 23.5
+    },
+    {
+      "cohort": "gcdg_zaf",
+      "country": "ZAF",
+      "n_rows": 4176,
+      "n_children": 2389,
+      "n_calibrated_items": 149,
+      "n_valid_daz_visits": 2559,
+      "age_months_min": 4.1,
+      "age_months_max": 48.0,
+      "daz_mean": 0.817,
+      "pct_daz_lt_neg1": 5.1
+    }
+  ],
+  "longitudinal_by_country": [
+    {
+      "country": "COL",
+      "n_transitions": 591,
+      "n_children": 591,
+      "prevalence_at_risk": 0.0203,
+      "prevalence_severe": 0.0034,
+      "mean_horizon_months": 18.77,
+      "mean_age_months": 17.7
+    },
+    {
+      "country": "JAM",
+      "n_transitions": 446,
+      "n_children": 376,
+      "prevalence_at_risk": 0.0135,
+      "prevalence_severe": 0.0,
+      "mean_horizon_months": 10.58,
+      "mean_age_months": 18.28
+    },
+    {
+      "country": "NLD",
+      "n_transitions": 12182,
+      "n_children": 1997,
+      "prevalence_at_risk": 0.2516,
+      "prevalence_severe": 0.0476,
+      "mean_horizon_months": 3.53,
+      "mean_age_months": 9.26
+    },
+    {
+      "country": "ZAF",
+      "n_transitions": 527,
+      "n_children": 481,
+      "prevalence_at_risk": 0.0417,
+      "prevalence_severe": 0.0038,
+      "mean_horizon_months": 14.4,
+      "mean_age_months": 9.34
+    }
+  ]
+}

@@ -1,30 +1,43 @@
-version: '3.8'
-
 services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: smile2
+      POSTGRES_USER: smile
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-smile_dev_password}
+    volumes:
+      - smile2_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U smile -d smile2"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   backend:
-    build: .
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
     ports:
       - "8000:8000"
     environment:
-      - DATABASE_URL=sqlite:///./smile.db
-      - SECRET_KEY=your-secret-key-change-in-production
-    volumes:
-      - ./backend:/app/backend
-      - ./ml/models:/app/ml/models
-      - smile-data:/app/backend
-    restart: unless-stopped
+      SMILE_ENV: development
+      SMILE_DATABASE_URL: postgresql+psycopg2://smile:${POSTGRES_PASSWORD:-smile_dev_password}@postgres:5432/smile2
+      SMILE_SECRET_KEY: ${SMILE_SECRET_KEY:-change-me-in-production-smile-2-0}
+      SMILE_AI_MODE: ${SMILE_AI_MODE:-active}
+      SMILE_CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173,http://localhost:8080
+      SMILE_SEED_DEMO: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
 
   frontend:
-    image: node:18-alpine
-    working_dir: /app
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
     ports:
-      - "5173:5173"
-    volumes:
-      - ./frontend:/app
-    command: sh -c "npm install && npm run dev -- --host"
+      - "8080:80"
     depends_on:
       - backend
-    restart: unless-stopped
 
 volumes:
-  smile-data:
+  smile2_pgdata:

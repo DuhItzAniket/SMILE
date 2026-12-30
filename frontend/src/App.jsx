@@ -1,141 +1,213 @@
-import { BrowserRouter, Routes, Route, Navigate, Link, useNavigate } from 'react-router-dom';
-import { LogOut, Home, BarChart3, FileText, Camera, ClipboardList, History } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, Link, useLocation, useNavigate } from 'react-router-dom';
+import {
+  BarChart3,
+  Baby,
+  ClipboardPlus,
+  GitBranch,
+  MessageSquareHeart,
+  Wifi,
+  WifiOff,
+  RefreshCw,
+  LogOut,
+  Globe,
+} from 'lucide-react';
 import Login from './pages/Login';
-import Dashboard from './pages/Dashboard';
-import PredictionForm from './components/PredictionForm';
-import VisionAnalysis from './pages/VisionAnalysis';
-import UnifiedAssessment from './pages/UnifiedAssessment';
-import AssessmentHistory from './pages/AssessmentHistory';
-import './index.css';
+import AnalyticsDashboard from './pages/AnalyticsDashboard';
+import ChildRegistry from './pages/ChildRegistry';
+import ChildPassport from './pages/ChildPassport';
+import VisitWizard from './pages/VisitWizard';
+import ReferralLoop from './pages/ReferralLoop';
+import CopilotPage from './pages/CopilotPage';
+import { I18nProvider, useI18n } from './i18n/I18nContext';
+import { clearOutboxKeys, listOutbox } from './offline/outbox';
+import api from './utils/api';
 
-function Layout({ children }) {
+function Shell({ offlineMode, setOfflineMode, outboxCount, onSync, syncing, children }) {
+  const { t, lang, setLang, languages } = useI18n();
+  const location = useLocation();
   const navigate = useNavigate();
-  const username = localStorage.getItem('username');
-  const role = localStorage.getItem('role');
+  const user = JSON.parse(localStorage.getItem('smile2_user') || 'null');
+
+  const navItems = [
+    { to: '/', label: t('navDashboard'), icon: BarChart3 },
+    { to: '/children', label: t('navChildren'), icon: Baby },
+    { to: '/visit', label: t('navVisit'), icon: ClipboardPlus },
+    { to: '/referrals', label: t('navReferrals'), icon: GitBranch },
+    { to: '/copilot', label: t('navCopilot'), icon: MessageSquareHeart },
+  ];
 
   const handleLogout = () => {
-    localStorage.clear();
+    localStorage.removeItem('smile2_token');
+    localStorage.removeItem('smile2_user');
     navigate('/login');
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <nav className="bg-white shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between h-16">
-            <div className="flex items-center space-x-8">
-              <Link to="/dashboard" className="text-xl font-bold text-blue-600">
-                SMILE
-              </Link>
-              <div className="flex space-x-4">
-                <Link
-                  to="/dashboard"
-                  className="flex items-center px-3 py-2 text-sm font-medium text-gray-700 hover:text-blue-600 transition"
-                >
-                  <BarChart3 className="w-4 h-4 mr-2" />
-                  Dashboard
-                </Link>
-                <Link
-                  to="/assessment"
-                  className="flex items-center px-3 py-2 text-sm font-medium text-gray-700 hover:text-blue-600 transition"
-                >
-                  <ClipboardList className="w-4 h-4 mr-2" />
-                  New Assessment
-                </Link>
-                <Link
-                  to="/history"
-                  className="flex items-center px-3 py-2 text-sm font-medium text-gray-700 hover:text-blue-600 transition"
-                >
-                  <History className="w-4 h-4 mr-2" />
-                  History
-                </Link>
-                <Link
-                  to="/vision"
-                  className="flex items-center px-3 py-2 text-sm font-medium text-gray-700 hover:text-blue-600 transition"
-                >
-                  <Camera className="w-4 h-4 mr-2" />
-                  Vision Only
-                </Link>
+    <div className="min-h-screen flex flex-col bg-slate-50">
+      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+        <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-6 min-w-0">
+            <Link to="/" className="flex items-center gap-2 shrink-0">
+              <div className="w-8 h-8 rounded-xl bg-teal-700 text-white font-bold flex items-center justify-center text-sm shadow-sm">
+                S2
               </div>
-            </div>
-            <div className="flex items-center space-x-4">
-              <div className="text-sm">
-                <span className="text-gray-600">Welcome, </span>
-                <span className="font-medium text-gray-800">{username}</span>
-                <span className="ml-2 px-2 py-1 bg-blue-100 text-blue-800 text-xs rounded">
-                  {role}
-                </span>
+              <div className="hidden sm:block leading-tight">
+                <div className="font-bold text-slate-900 text-sm">{t('appName')}</div>
+                <div className="text-[10px] text-slate-500">{t('tagline')}</div>
               </div>
+            </Link>
+            <nav className="flex items-center gap-1 overflow-x-auto">
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                const active = item.to === '/' ? location.pathname === '/' : location.pathname.startsWith(item.to);
+                return (
+                  <Link
+                    key={item.to}
+                    to={item.to}
+                    className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition ${
+                      active ? 'bg-teal-50 text-teal-800 border border-teal-200' : 'text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                    <span className="hidden md:inline">{item.label}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              onClick={() => setOfflineMode((v) => !v)}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+                offlineMode ? 'bg-amber-50 text-amber-800 border-amber-300' : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+              }`}
+              title="Simulate field connectivity loss"
+            >
+              {offlineMode ? <WifiOff className="w-3.5 h-3.5" /> : <Wifi className="w-3.5 h-3.5" />}
+              <span className="hidden lg:inline">{offlineMode ? t('offlineMode') : t('online')}</span>
+            </button>
+
+            {outboxCount > 0 && (
               <button
-                onClick={handleLogout}
-                className="flex items-center px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50 rounded-lg transition"
+                onClick={onSync}
+                disabled={offlineMode || syncing}
+                className="inline-flex items-center gap-1 rounded-full bg-indigo-600 text-white px-2.5 py-1 text-[11px] font-semibold hover:bg-indigo-700 disabled:opacity-50"
               >
-                <LogOut className="w-4 h-4 mr-2" />
-                Logout
+                <RefreshCw className={`w-3 h-3 ${syncing ? 'animate-spin' : ''}`} />
+                {t('syncOutbox')} ({outboxCount})
               </button>
+            )}
+
+            <div className="hidden sm:flex items-center gap-1 border border-slate-200 rounded-lg px-2 py-1">
+              <Globe className="w-3.5 h-3.5 text-slate-400" />
+              <select
+                value={lang}
+                onChange={(e) => setLang(e.target.value)}
+                className="bg-transparent text-xs font-medium text-slate-700 focus:outline-none"
+              >
+                {languages.map((l) => (
+                  <option key={l.code} value={l.code}>{l.label}</option>
+                ))}
+              </select>
             </div>
+
+            {user && (
+              <div className="hidden xl:block text-end leading-tight ms-1">
+                <div className="text-[11px] font-semibold text-slate-800">{user.full_name}</div>
+                <div className="text-[10px] text-slate-400 uppercase">{user.role} · {user.jurisdiction}</div>
+              </div>
+            )}
+
+            <button onClick={handleLogout} className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50" title={t('logout')}>
+              <LogOut className="w-4 h-4" />
+            </button>
           </div>
         </div>
-      </nav>
-      <main>{children}</main>
+      </header>
+
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-6">{children}</main>
+
+      <footer className="border-t border-slate-200 bg-white py-3 text-center text-[11px] text-slate-400">
+        SMILE 2.0-alpha · Screening is decision support, not diagnosis · Built on WHO GSED, WHO Child Growth Standards &amp; HL7 FHIR R4
+      </footer>
     </div>
   );
 }
 
-function ProtectedRoute({ children }) {
-  const token = localStorage.getItem('token');
-  return token ? <Layout>{children}</Layout> : <Navigate to="/login" />;
-}
+function ProtectedRoutes({ offlineMode, setOfflineMode, outboxCount, refreshOutbox, onSync, syncing }) {
+  const token = localStorage.getItem('smile2_token');
+  const user = JSON.parse(localStorage.getItem('smile2_user') || 'null');
+  if (!token) return <Navigate to="/login" replace />;
 
-function App() {
   return (
-    <BrowserRouter>
+    <Shell offlineMode={offlineMode} setOfflineMode={setOfflineMode} outboxCount={outboxCount} onSync={onSync} syncing={syncing}>
       <Routes>
-        <Route path="/login" element={<Login />} />
-        <Route
-          path="/dashboard"
-          element={
-            <ProtectedRoute>
-              <Dashboard />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/assessment"
-          element={
-            <ProtectedRoute>
-              <UnifiedAssessment />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/history"
-          element={
-            <ProtectedRoute>
-              <AssessmentHistory />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/predict"
-          element={
-            <ProtectedRoute>
-              <PredictionForm />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/vision"
-          element={
-            <ProtectedRoute>
-              <VisionAnalysis />
-            </ProtectedRoute>
-          }
-        />
-        <Route path="/" element={<Navigate to="/assessment" />} />
+        <Route path="/" element={<AnalyticsDashboard offlineMode={offlineMode} />} />
+        <Route path="/children" element={<ChildRegistry offlineMode={offlineMode} />} />
+        <Route path="/children/:childId" element={<ChildPassport />} />
+        <Route path="/visit" element={<VisitWizard offlineMode={offlineMode} onOutboxChange={refreshOutbox} />} />
+        <Route path="/referrals" element={<ReferralLoop user={user} />} />
+        <Route path="/copilot" element={<CopilotPage />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-    </BrowserRouter>
+    </Shell>
   );
 }
 
-export default App;
+export default function App() {
+  const [offlineMode, setOfflineMode] = useState(false);
+  const [outboxCount, setOutboxCount] = useState(0);
+  const [syncing, setSyncing] = useState(false);
+
+  const refreshOutbox = async () => {
+    try {
+      const items = await listOutbox();
+      setOutboxCount(items.length);
+    } catch {
+      setOutboxCount(0);
+    }
+  };
+
+  useEffect(() => {
+    refreshOutbox();
+  }, []);
+
+  const handleSync = async () => {
+    setSyncing(true);
+    try {
+      const items = await listOutbox();
+      if (items.length === 0) return;
+      const { data } = await api.post('/api/v2/sync/batch', { assessments: items });
+      const doneKeys = (data.items || []).map((i) => i.client_uuid);
+      if (doneKeys.length > 0) await clearOutboxKeys(doneKeys);
+      await refreshOutbox();
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  return (
+    <I18nProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/login" element={<Login />} />
+          <Route
+            path="/*"
+            element={
+              <ProtectedRoutes
+                offlineMode={offlineMode}
+                setOfflineMode={setOfflineMode}
+                outboxCount={outboxCount}
+                refreshOutbox={refreshOutbox}
+                onSync={handleSync}
+                syncing={syncing}
+              />
+            }
+          />
+        </Routes>
+      </BrowserRouter>
+    </I18nProvider>
+  );
+}

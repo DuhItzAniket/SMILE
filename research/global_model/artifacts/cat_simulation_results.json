@@ -1,0 +1,53 @@
+{
+  "study": "Study 3 (Paper C): Computerized Adaptive Testing on WHO GSED Short Form (gs1)",
+  "generated_at": "2026-12-30T18:48:52.660958+00:00",
+  "key": "gsed2510",
+  "instrument": "gs1",
+  "n_item_bank": 136,
+  "n_simulated_children": 400,
+  "countries_represented": [
+    "CHL",
+    "CHN",
+    "COL",
+    "ECU",
+    "JAM",
+    "NLD",
+    "ZAF"
+  ],
+  "strategies": {
+    "full_gs1_136": {
+      "mean_items": 136.0,
+      "pct_items_saved_vs_full_sf": 0.0,
+      "pearson_r_vs_full": 1.0,
+      "rmse_vs_full_dscore": 0.0,
+      "mae_vs_full_dscore": 0.0
+    },
+    "adaptive_cat_12_sem15": {
+      "mean_items": 12.0,
+      "pct_items_saved_vs_full_sf": 91.2,
+      "pearson_r_vs_full": 0.9933,
+      "rmse_vs_full_dscore": 1.614,
+      "mae_vs_full_dscore": 1.29,
+      "mean_sem": 2.071,
+      "pearson_r_vs_true_theta": 0.9896
+    },
+    "adaptive_cat_8": {
+      "mean_items": 8.0,
+      "pct_items_saved_vs_full_sf": 94.1,
+      "pearson_r_vs_full": 0.9893,
+      "rmse_vs_full_dscore": 2.042,
+      "mae_vs_full_dscore": 1.63,
+      "mean_sem": 2.452,
+      "pearson_r_vs_true_theta": 0.985
+    },
+    "random_8_baseline": {
+      "mean_items": 8.0,
+      "pct_items_saved_vs_full_sf": 94.1,
+      "pearson_r_vs_full": 0.9746,
+      "rmse_vs_full_dscore": 3.169,
+      "mae_vs_full_dscore": 2.545,
+      "pearson_r_vs_true_theta": 0.9711
+    }
+  },
+  "note": "Responses simulated under the calibrated gsed2510 Rasch model using empirical child D-scores and ages drawn from childdevdata (0-35.5 months). Prospective field validation with human administration is required prior to clinical replacement of fixed forms."
+}

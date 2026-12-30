@@ -3,343 +3,129 @@
 # 🌟 SMILE 2.0
 ### Smart Monitoring & Intelligent Learning Environment
 
-**An open, AI-assisted child development passport that helps every caregiver and frontline worker _notice early, act early_ and get children to the right help, in any language, online or offline.**
+**An open, FHIR R4-native, offline-first child development passport helping caregivers and frontline workers worldwide _notice early, act early_, and close the referral loop.**
 
-<!-- Project status -->
-[![Status](https://img.shields.io/badge/status-rebuild%20in%20progress-orange?style=for-the-badge)](#-project-status)
-[![Version](https://img.shields.io/badge/version-2.0.0--alpha-blue?style=for-the-badge)](#-roadmap)
+[![Status](https://img.shields.io/badge/status-v2.0%20working%20build-teal?style=for-the-badge)](#-verified-results)
+[![Version](https://img.shields.io/badge/version-2.0.0--alpha-blue?style=for-the-badge)](#-project-structure)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow?style=for-the-badge)](LICENSE)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen?style=for-the-badge)](#-contributing)
-
-<!-- Scope & standards -->
-[![Scope](https://img.shields.io/badge/scope-worldwide-0A66C2)](#-why-smile)
-[![Ages](https://img.shields.io/badge/ages-0--72%20months-ff69b4)](#-why-smile)
 [![WHO GSED](https://img.shields.io/badge/metric-WHO%20GSED%20D--score-009ADE)](https://www.who.int/teams/mental-health-and-substance-use/data-research/global-scale-for-early-development)
-[![WHO Growth Standards](https://img.shields.io/badge/growth-WHO%20Child%20Growth%20Standards-009ADE)](https://www.who.int/tools/child-growth-standards)
+[![WHO Growth](https://img.shields.io/badge/growth-WHO%202006%20LMS-009ADE)](https://www.who.int/tools/child-growth-standards)
 [![HL7 FHIR R4](https://img.shields.io/badge/interop-HL7%20FHIR%20R4-E34F26)](https://hl7.org/fhir/R4/)
-[![Offline First](https://img.shields.io/badge/offline--first-✓-success)](#-platform-architecture)
-[![i18n](https://img.shields.io/badge/i18n-100%2B%20languages%20(planned)-8A2BE2)](#-going-global)
-
-<!-- Methods -->
-[![TRIPOD+AI](https://img.shields.io/badge/reporting-TRIPOD%2BAI-6f42c1)](https://www.bmj.com/content/385/bmj-2023-078378)
-[![Calibrated](https://img.shields.io/badge/AI-calibrated%20%2B%20conformal-informational)](#-ai-stack)
-[![Explainable](https://img.shields.io/badge/AI-explainable%20(SHAP)-informational)](#-ai-stack)
-[![Privacy by Design](https://img.shields.io/badge/privacy-by%20design-critical)](#-privacy-safety--regulation)
-
-<!-- Tech -->
-[![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)](https://react.dev/)
-[![Android](https://img.shields.io/badge/Android-offline%20CHW%20app-3DDC84?logo=android&logoColor=white)](#-platform-architecture)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
-[![ONNX](https://img.shields.io/badge/ONNX-on--device%20ML-005CED?logo=onnx&logoColor=white)](https://onnxruntime.ai/)
-[![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)](https://www.docker.com/)
-
-[Why SMILE](#-why-smile) • [Status](#-project-status) • [How it works](#-how-smile-works) • [AI Stack](#-ai-stack) • [Data](#-data) • [Architecture](#-platform-architecture) • [Roadmap](#-roadmap) • [Research](#-research--publications) • [Contributing](#-contributing)
+[![ONNX](https://img.shields.io/badge/ONNX-73%20KB%20runtime-005CED?logo=onnx&logoColor=white)](docs/MODEL_CARD.md)
+[![TRIPOD+AI](https://img.shields.io/badge/reporting-TRIPOD%2BAI-6f42c1)](docs/MODEL_CARD.md)
+[![Tests](https://img.shields.io/badge/pytest-23%20passed-brightgreen)](#-quick-start)
 
 </div>
 
 ---
 
-## 🎯 Why SMILE
+## 🎯 What Changed in SMILE 2.0
 
-- **About 250 million children under 5** in low- and middle-income countries are at risk of not reaching their developmental potential (*Lancet* ECD Series). Only about **1 in 4** children aged 3–4 receive adequate nurturing care (*Lancet* 2024).
-- Common screening questionnaires have **modest sensitivity**, especially for mild delays. Gold-standard assessments need specialists and 45–60 minutes per child.
-- Existing tools each cover **one piece** of the journey:
-  - Consumer apps give tips but don't screen.
-  - Clinical AI tools are US-centric, English-only and specialist-gated.
-  - Community-health platforms capture data but rarely close the referral loop.
+SMILE 1.0 (preserved on branch [`legacy/v1-hackathon`](https://github.com/DuhItzAniket/SMILE/tree/legacy/v1-hackathon) and tag `v1.0.0-legacy`) was trained on a synthetic hackathon workbook whose target label was a deterministic formula of its own input columns. **Its previously reported 95–99% accuracy numbers are invalid and retracted.**
 
-**SMILE 2.0 aims to connect the whole loop:**
-
-```
-screen → explain → act (activities at home) → refer → appointment → outcome → re-screen
-```
-
-It uses one shared, portable **child development passport** for parents, frontline workers (CHWs, Anganwadi/ASHA workers, health extension workers, home visitors), clinicians and programme managers. It is built on open global standards so results stay comparable **across countries and over time**.
+**SMILE 2.0 is a complete ground-up rebuild for worldwide use (0–72 months):**
+- **Validated psychometric & clinical core (`packages/smile-core`):** exact port of `D-score/dscore` v2.1.0 Rasch EAP & BCT/LMS DAZ (verified against official golden test vectors), WHO Child Growth Standards (0–60 mo) LMS z-scores, AAP/WHO 24-month preterm corrected age, domain-balanced CAT, M-CHAT-R (16–30 mo, reverse items 2/5/12), WHO 6 gross motor windows, PHQ-2, non-overridable red flags, and Nurturing Care activity plans.
+- **Real multi-country prognostic ML (`research/global_model`):** trained on `childdevdata` v1.1.0 (CC BY 4.0 — **28,465 visits, 10,831 children, 8 countries**; **13,746 longitudinal pairs** across 4 countries), evaluated with child-grouped CV and **Leave-One-Country-Out (LOCO)** external validation, calibrated with Platt scaling + **Mondrian conformal abstention**, exported to a **73 KB ONNX model**.
+- **Production FastAPI + HL7 FHIR R4 backend (`backend/`):** Argon2 + PyJWT RBAC, tiered revocable parental consent (DPDP Act §9 / GDPR / COPPA), HTTP 403 gate on pose keypoints (zero raw video stored), SHA-256 hash-chained tamper-evident audit ledger, closed-loop 45d/90d referral SLAs, safety-intercepted WHO/UNICEF/CDC RAG co-pilot, and DHIS2 `k ≥ 5` aggregate export.
+- **Offline-first multilingual PWA (`frontend/`):** React 18 + Vite + Tailwind + Recharts + jsPDF with **7 languages** (`en`, `es`, `fr`, `ar` RTL, `hi`, `te`, `sw`), Web Speech API TTS read-aloud, IndexedDB offline outbox sync, interactive D-score P10/P50/P90 Developmental Growth Charts, and a live Scientific Benchmarks tab rendering real artifact JSONs.
 
 ---
 
-## 🚧 Project Status
+## 📊 Verified Results (Measured on This Build)
 
-> [!IMPORTANT]
-> **SMILE is being rebuilt from scratch as SMILE 2.0.**
->
-> SMILE 1.0 was built for the *AI-Based Early Childhood Development Innovation Hackathon* (Women Development & Child Welfare Department, Govt. of Andhra Pradesh, with RTIH). It was trained on a **synthetic** benchmark.
->
-> An internal audit found that the benchmark's risk label is a **deterministic formula of its own input columns**: it reproduces 100% of rows. The benchmark also contains only 8 high-risk cases. **The accuracy figures previously reported for SMILE 1.0 (≈95–99%) reflect this label leakage, not real-world performance. They should not be cited.**
->
-> SMILE 2.0 replaces that work with:
-> - real multi-country data
-> - a globally standardised outcome metric
-> - calibrated, honestly evaluated models
->
-> The 1.0 prototype code is still in this repository for reference and is scheduled to move to a `legacy` branch.
+### Study 1 (Paper A) — Forensic Leakage Audit of SMILE 1.0 (`research/audit/run_leakage_audit.py`)
+- Actual records: **1,000** (paper claimed 2,000) | Classes: **Low 713 / Medium 279 / High 8**
+- Formula recovery (`5·num_delays + autism + adhd + 7·behavior_High`): **1000 / 1000 (100.0%)** exact match on both score and category
+- Internal contradictions: `age_months` vs `dob` Pearson `r = 0.0054` | cross-sheet `autism_risk` disagreement **`38.6%`** | `num_delays` vs `developmental_status` mismatch **`48.9%`**
 
-| Component | State |
-|---|---|
-| Global master plan & deep research | ✅ Complete |
-| Leakage audit of the v1 benchmark | ✅ Findings confirmed · 📝 notebook in progress |
-| `smile-core` (WHO z-scores, D-score/DAZ engine, instrument scoring, red-flag rules) | 🔜 Next |
-| Global prognostic model on open multi-country data | 🔜 Next |
-| FHIR-native platform MVP (offline CHW app, caregiver PWA/WhatsApp, web console) | 🗓️ Planned |
-| Multimodal research modules (video, gaze, speech) | 🗓️ Planned (research-flagged) |
+| Waterfall Stage (5-fold Stratified CV) | Features | Accuracy | Macro F1 | AUROC (Med+High vs Low) |
+|---|---:|---:|---:|---:|
+| Stage 0: Full v1 features (with formula inputs) | 46 | 0.9820 | 0.6535 | **0.9967** |
+| Stage 1: Drop neuro-behavioral & risk-class labels | 39 | 0.6860 | 0.3757 | 0.5988 |
+| Stage 2: Upstream features only (all formula inputs removed) | 33 | 0.6510 | 0.3137 | **0.4776** |
 
----
+### Study 2 (Paper B) — Global Prognostic Model (`research/global_model/train_prognostic.py`)
+- Data: `childdevdata` v1.1.0 (CC BY 4.0) harmonized onto WHO GSED D-score/DAZ (`gsed2406`); vectorized vs scalar EAP max diff = **`0.000000`**
+- **Shortcut-feature discovery:** naive 19-feature LOCO collapsed to pooled AUROC **`0.5284`** (`NLD` = **`0.4980`**). Removing 8 study-protocol shortcut features + using country-balanced sample weights + clinical monotonicity restored strong zero-shot transportability:
 
-## 🧠 How SMILE Works
+| Model (11 invariant features) | 5-Fold GroupCV AUROC | GroupCV ECE | LOCO Macro AUROC | LOCO Pooled Zero-Shot | LOCO Pooled Recalibrated |
+|---|---:|---:|---:|---:|---:|
+| `rule_baseline` (`-current_daz_corrected`) | 0.7196 | 0.1049 | 0.7871 | 0.7196 | 0.7196 |
+| `regularized_logistic` | 0.7833 | 0.0191 | 0.7082 | 0.5213 | 0.5462 |
+| **`hist_gbdt_monotone` (ONNX)** | **0.7981** | **0.0075** | **0.7484** | **0.7317** | **0.7445** |
+| `lightgbm_monotone` | 0.7989 | 0.0079 | 0.7518 | 0.7414 | 0.7545 |
 
-```mermaid
-flowchart LR
-  subgraph Inputs
-    Q["Milestone items<br/>(WHO GSED, CDC, local item banks)"]
-    I["Validated instruments<br/>(M-CHAT-R/F, SWYC, EPDS)"]
-    G["Growth<br/>(weight, height, HC, MUAC, Hb)"]
-    C["Context<br/>(birth, caregiving, stimulation, WASH, SES)"]
-    PC["Parent concern"]
-    V["Optional: video · gaze · speech"]
-  end
-  Q --> L1["L1 Measurement<br/>Rasch → D-score / DAZ<br/>+ adaptive testing"]
-  G --> L2["L2 Clinical rules<br/>WHO z-scores, corrected age,<br/>red flags, instrument scoring"]
-  I --> L2
-  L1 --> L3["L3 Prognostic ML<br/>calibrated GBDT + conformal"]
-  L2 --> L3
-  C --> L3
-  PC --> L3
-  L1 --> L4["L4 Personal trajectory<br/>D-score curve + predictive bands"]
-  V --> L5["L5 Modality modules<br/>(research flag)"]
-  L3 --> F["Late fusion + safety rules"]
-  L4 --> F
-  L5 --> F
-  L2 --> F
-  F --> O["Typical · Monitor · Refer · Needs specialist review"]
-  O --> A["Action: activity plan · referral loop · explanations"]
-```
+- Label-permutation sanity AUROC: **`0.5080`**
+- Held-out test set (`n = 2,102`, 517 children): AUROC **`0.7951`**, Brier `0.1460`, ECE `0.0314`
+- Mondrian conformal (`α = 0.10`): **`90.15%`** overall coverage (`class 0`: `89.56%`, `class 1`: `92.03%`, `0.0%` empty sets, **`44.39%`** honest abstention → `needs_specialist_review`)
+- ONNX verification: **`73,064 bytes`**, max `|p_onnx - p_sklearn| = 7.59e-08`
+- Full details & fairness audit: [`docs/MODEL_CARD.md`](docs/MODEL_CARD.md)
 
-**Core principles**
-1. **Measure with validated science.** The **WHO GSED D-score / DAZ** is SMILE's global "growth chart for development". It is a psychometric scale, not a black box.
-2. **Rule-based red flags always win.** Loss of skills, severe acute malnutrition or no babbling by 12 months means **refer**, whatever any model says.
-3. **Honest uncertainty.** Models are calibrated and use conformal prediction. When confidence is low, SMILE says *"needs specialist review"* instead of guessing.
-4. **Independent labels only.** Models are trained against reference assessments (e.g., Bayley, GSED Long Form, clinical diagnosis, future DAZ), never against formulas of their own inputs.
-5. **Screening is not diagnosis.** SMILE is decision support; diagnoses are made by qualified clinicians.
+### Study 3 (Paper C) — Adaptive CAT Simulation (`research/global_model/simulate_cat.py`)
+400 sampled multi-country children (`CHL`, `CHN`, `COL`, `ECU`, `JAM`, `NLD`, `ZAF`) over 136 calibrated GSED `gs1` items:
+
+| Strategy | Mean Items | Items Saved vs Full SF | Pearson r vs Full | RMSE (D-score) |
+|---|---:|---:|---:|---:|
+| Full GSED Short Form (`gs1`) | 136.0 | 0.0% | 1.0000 | 0.000 |
+| **Adaptive CAT (12 items)** | **12.0** | **91.2%** | **0.9933** | **1.614** |
+| **Adaptive CAT (8 items)** | **8.0** | **94.1%** | **0.9893** | **2.042** |
+| Random 8-item baseline | 8.0 | 94.1% | 0.9746 | 3.169 |
 
 ---
 
-## 🤖 AI Stack
+## 🚀 Quick Start
 
-| Layer | ✅ Core (ships) | 🧪 Experimental (consented research only) | ⛔ Will not build |
-|---|---|---|---|
-| **Measurement** | GSED SF/LF → D-score/DAZ; M-CHAT-R/F, SWYC, CDC checklists scored by published rules | Computerised adaptive testing; D-score extension to 72 months | Unvalidated home-made questionnaires |
-| **Risk prediction** | Logistic baseline → CatBoost/LightGBM, calibration, **Mondrian conformal** abstention, SHAP reason codes, per-country recalibration | Tabular foundation models (e.g., TabPFN) as teachers → distilled models | Large deep models trained on small data; metrics on synthetic data |
-| **Trajectories** | Mixed-effects / GAMLSS D-score curves with personal bands | Gaussian-process trajectories | Opaque sequence models without validation |
-| **Motor / video** | Guided capture + on-device quality checks → human review | Pose-based milestone verification; **AI General Movements Assessment** for high-risk infants | Pose or "development" from a single photo |
-| **Autism / social attention** | M-CHAT-R/F + follow-up interview, referral pathways | Smartphone gaze / response-to-name tasks (SenseToKnow-style) | Autism prediction from face photos; emotion recognition as a marker |
-| **Speech & language** | Voice-first multilingual UI (open ASR/TTS) | Child vocalisation analysis (babbling, conversational turns) | Cry-based diagnosis |
-| **Generative co-pilot** | Retrieval-grounded on WHO Nurturing Care / Care for Child Development / CDC content; guardrails; danger-sign rules before the LLM | Clinician summaries | LLM-generated diagnoses or risk scores |
-| **Edge** | Core screening runs offline on **2 GB Android** (ONNX / LiteRT) | WebGPU / NPU acceleration | Requiring connectivity for core screening |
-
-**Evaluation standard for every model:**
-- **Validation design:** nested grouped cross-validation and **leave-one-country-out** validation.
-- **Metrics:** AUROC/AUPRC, calibration, sensitivity/specificity/PPV/NPV at pre-registered thresholds, decision-curve analysis, conformal coverage, and subgroup fairness by sex, age, region, language and wealth.
-- **Reporting:** **TRIPOD+AI**.
-
-> [!WARNING]
-> Real-world developmental screeners typically reach **75–90%** sensitivity/specificity. In SMILE, any result above ~95% triggers a mandatory leakage review.
-
----
-
-## 🌍 Data
-
-SMILE 2.0 is designed for **worldwide** use, so it is trained and validated on data from many countries, cultures and income levels.
-
-| Tier | Source | Coverage | Role |
-|---|---|---|---|
-| Open | [**childdevdata**](https://d-score.org/childdevdata/) (CC BY 4.0): 10,831 children, 1.1 M milestone responses | Chile, China, Colombia, Ecuador, Jamaica, Madagascar, Netherlands, South Africa | D-score engine, trajectory & prognostic models |
-| Open | WHO Child Growth Standards, INTERGROWTH-21st, WHO motor milestone windows, CDC 2022 milestones | Global | Clinical rules & content |
-| Registration | [UNICEF **MICS**](https://mics.unicef.org/) (ECDI / ECDI2030) | 120+ countries | Large-scale training & equity analysis (24–59 mo) |
-| Registration | [**DHS** Program](https://dhsprogram.com/) | 90+ countries | Nutrition & context priors |
-| Registration | [**Young Lives**](https://www.younglives.org.uk/) | Ethiopia, India, Peru, Vietnam | External validation, long-term outcomes |
-| Registration | [ClinEpiDB **MAL-ED**](https://clinepidb.org/) and related cohorts | Bangladesh, Brazil, India, Nepal, Pakistan, Peru, South Africa, Tanzania | Bayley-linked longitudinal data |
-| Application | WHO **GSED** validation data, NIMH Data Archive, INTERGROWTH-21st | Multi-country | Gold-standard & autism-pathway data |
-| Federated | EU Child Cohort Network (DataSHIELD), programme partners | EU/AUS + partners | Train/evaluate without moving data |
-
-> [!NOTE]
-> Restricted datasets are **never committed** to this repository. Only download and harmonisation scripts are versioned, in line with each provider's terms. The original synthetic hackathon dataset is kept only for software testing and the leakage-audit case study.
-
----
-
-## 🏗️ Platform Architecture
-
-```mermaid
-flowchart TB
-  subgraph Clients
-    A["CHW / Supervisor Android app<br/>(offline, encrypted)"]
-    B["Caregiver PWA + WhatsApp / SMS / IVR"]
-    C["Clinician & programme web console"]
-    K["smile-core shared library<br/>(z-scores, D-score, scoring, rules)"]
-  end
-  subgraph Cell["Deployment cell (per region / country)"]
-    GW["API gateway + consent-aware access control"]
-    IDP["OIDC identity ↔ national ID"]
-    FHIR["HL7 FHIR R4 server (PostgreSQL)"]
-    CR["Clinical reasoning (CQL)"]
-    CMS["Versioned content packages<br/>(per country & language)"]
-    ML["ML services + model registry"]
-    INT["Integration layer"]
-    AUD["Append-only audit log"]
-  end
-  subgraph External
-    DHIS2["DHIS2"]
-    CHT["CHT / CommCare / OpenSRP / national systems"]
-    EMR["EMRs / national HIEs"]
-  end
-  A <--> GW
-  B <--> GW
-  C <--> GW
-  K -.-> A
-  K -.-> B
-  GW --> FHIR
-  GW --> IDP
-  FHIR --> CR
-  CMS --> FHIR
-  FHIR --> ML
-  FHIR --> AUD
-  FHIR --> INT
-  INT <--> DHIS2
-  INT <--> CHT
-  INT <--> EMR
-```
-
-- **Interoperability first:**
-  - HL7 FHIR R4 (Questionnaire/SDC, Observation, CarePlan, ServiceRequest/Task, Consent), with decision logic in CQL.
-  - Plans to author an open **ECD / Nurturing Care Digital Adaptation Kit** following WHO SMART Guidelines conventions.
-- **Offline-first:** append-only clinical events, conflict-safe sync, and works on low-end Android devices.
-- **Deployment models (one codebase):**
-  - **Regional cloud "cells"** for NGOs and clinics.
-  - **Sovereign country instances** for ministries, with data residency enforced per jurisdiction.
-- **Integrate, don't compete:** connectors for DHIS2, CHT, CommCare, OpenSRP and national health information exchanges.
-
----
-
-## 🌐 Going Global
-
-- **Many languages:** ICU MessageFormat, right-to-left scripts, local calendars (e.g., Ethiopian, Nepali, Islamic). Translations are community-managed.
-- **Low-literacy design:** icon-first screens, audio-narrated items, illustrated and video exemplars featuring diverse children, voice input.
-- **Cultural validation:** translation → back-translation → cognitive interviews → field testing → differential item functioning (DIF) analysis. Only validated language versions are enabled for clinical use.
-- **Local item banks:** countries can add culturally specific milestones, calibrated onto the shared D-score scale.
-
----
-
-## 🔒 Privacy, Safety & Regulation
-
-- **Children's data is treated as maximally sensitive:**
-  - Tiered, revocable parental consent (service · video · research · AI training · sharing).
-  - Data minimisation and encryption at rest and in transit.
-  - No cross-border personal data.
-- **Child video:** processed **on the device** by default, storing keypoints only. Raw clips are kept only with explicit per-clip consent and time-limited retention.
-- **Frameworks considered:** GDPR, COPPA, HIPAA, India DPDP Act 2023, UK Age Appropriate Design Code, LGPD, POPIA and the EU AI Act.
-- **Regulatory strategy:**
-  - **Core features:** passport, growth, validated instruments scored by published rules, activities and the referral loop are designed as non-device / decision-support functionality.
-  - **AI triage and multimodal modules:** treated as software as a medical device (SaMD). They run in **research / shadow mode** until validated and certified, under an ISO 13485 / IEC 62304 / ISO 14971-aligned quality process.
-- **Ethics:**
-  - Screen only where support pathways exist.
-  - Neurodiversity-affirming language.
-  - Community advisory boards.
-  - Ethics approval and trial registration for all studies.
-
----
-
-## 🗺️ Roadmap
-
-| Phase | Focus | Key deliverables |
-|---|---|---|
-| **0 · Foundations** | Repo & governance | Monorepo, CI/CD, legacy branch, data access requests, leakage-audit notebook |
-| **1 · Science core** | Measurement & modelling | `smile-core` (WHO z-scores, D-score/DAZ, scorers, red flags); global prognostic model with leave-one-country-out validation; trajectory bands; adaptive-testing simulator; model card |
-| **2 · Platform MVP** | Non-device product | FHIR server, auth/RBAC/consent, offline CHW app, caregiver PWA + WhatsApp, activity engine, referral loop, supervisor dashboard, 3–5 languages, DHIS2 export |
-| **3 · AI v1 + pilots** | Decision support | On-device risk model with abstention (shadow mode), explanations, grounded multilingual co-pilot, monitoring, external validation, partner pilots |
-| **4 · Multimodal + validation** | Research modules | Guided milestone video, GMA research module, gaze task, vocalisation metrics, federated learning, multi-country diagnostic-accuracy study |
-| **5 · Certification + scale** | Impact | SaMD submission, Digital Public Good application, sovereign deployments, cluster RCT |
-
----
-
-## 📚 Research & Publications
-
-| Paper | Status |
-|---|---|
-| **A.** Leakage audit of a synthetic developmental-risk benchmark (corrects the SMILE 1.0 results) | In preparation |
-| **B.** A globally transportable prognostic model of early developmental delay on the D-score scale | Planned |
-| **C.** Computerised adaptive testing on the GSED item bank | Planned |
-| **D.** SMILE: an open, FHIR-native ECD Digital Adaptation Kit & platform | Planned |
-| **E.** Prospective multi-country diagnostic-accuracy study protocol (STARD-AI) | Planned |
-
-Reporting follows **TRIPOD+AI**, **PROBAST+AI**, **STARD-AI**, **DECIDE-AI** and **CONSORT-/SPIRIT-AI** as applicable.
-
----
-
-<details>
-<summary><b>🗄️ Legacy: SMILE 1.0 prototype (hackathon build, for reference only)</b></summary>
-
-The current `backend/`, `frontend/` and `ml/` folders contain the SMILE 1.0 hackathon prototype:
-
-- **Backend:** FastAPI + SQLAlchemy (SQLite), JWT auth with roles (AWW / Supervisor / Admin)
-- **ML:** XGBoost / Random Forest trained on the synthetic hackathon dataset (`dataset/ECD Data sets.xlsx`)
-- **Vision:** OpenCV-based heuristic emotion/pose analysis
-- **Frontend:** React + Vite + Tailwind + Recharts
-
-> ⚠️ Its model metrics are **not valid** (see [Project Status](#-project-status)). Do not use it for any real child assessment.
-
-**Run locally**
+### Option A: Local Development
 ```bash
-# Backend
-cd backend && pip install -r requirements.txt && python main.py   # http://localhost:8000/docs
+# 1. Install dependencies & smile-core
+make setup
 
-# Frontend
-cd frontend && npm install && npm run dev                          # http://localhost:5173
+# 2. (Optional) Re-download data & rerun pipelines
+make data && make audit && make train
+
+# 3. Run all unit & end-to-end tests (23 tests)
+make test
+
+# 4. Run Backend (http://localhost:8000/docs)
+PYTHONPATH=backend uvicorn app.main:app --app-dir backend --reload --port 8000
+
+# 5. Run Frontend PWA (http://localhost:5173)
+cd frontend && npm run dev
 ```
 
-</details>
+### Option B: Docker Compose (PostgreSQL 16 + FastAPI + Nginx PWA)
+```bash
+docker compose up --build
+# Frontend: http://localhost:8080  |  API Docs: http://localhost:8000/docs  |  FHIR R4: http://localhost:8000/fhir/R4/metadata
+```
+
+**Demo Accounts** (password for all: `Smile2Demo!2026`):
+- `chw_demo` (Frontline CHW, India)
+- `parent_demo` (Parent / Caregiver, Kenya)
+- `clinician_demo` (Pediatric Clinician, Global — can confirm reference outcomes)
+- `supervisor_demo` (Programme Supervisor, Global)
+- `admin` (Administrator)
 
 ---
 
-## 🤝 Contributing
+## 📁 Project Structure
 
-SMILE 2.0 is at an early stage. We especially welcome:
-- 🧒 **Clinicians and child-development researchers**: instrument selection, validation design, cultural adaptation
-- 🌍 **Localisation volunteers**: translation and cognitive interviewing in your language
-- 🧪 **ML / biostatistics**: psychometrics (IRT, D-score), calibration, transportability, fairness
-- 📱 **Engineers**: FHIR, offline-first Android, accessibility, DHIS2/CHT integrations
+```
+SMILE/
+├── packages/smile-core/       # Clinical & psychometric core (WHO LMS, D-score/DAZ, CAT, M-CHAT-R, red flags)
+├── research/
+│   ├── audit/                 # Study 1: SMILE 1.0 forensic leakage audit
+│   └── global_model/          # Studies 2 & 3: download, harmonize, LOCO training, ONNX export, CAT sim
+├── backend/                   # FastAPI + SQLAlchemy 2.0 + FHIR R4 + ONNX Runtime + SHA-256 audit ledger
+├── frontend/                  # Offline-first multilingual React 18 PWA (7 languages incl. Arabic RTL)
+├── docs/                      # MODEL_CARD.md, DATASHEET.md, ECD_DAK_FHIR_IG.md, ARCHITECTURE_AND_QMS.md
+├── dataset/                   # Legacy audit-only synthetic workbook (+ README notice)
+├── Dockerfile.backend
+├── Dockerfile.frontend
+├── docker-compose.yml
+├── Makefile
+└── .github/workflows/ci.yml
+```
 
-To contribute:
-1. Open an [issue](https://github.com/DuhItzAniket/SMILE/issues) describing the change.
-2. Fork → create a feature branch → submit a pull request.
-3. Never commit personal data or restricted datasets.
-
----
-
-## 👥 Authors
-
-- **Aniket Kumar**, Dept. of CSE, RV University, Bengaluru ([@DuhItzAniket](https://github.com/DuhItzAniket))
-- **Aryaman Misra**, Dept. of CSE, RV University, Bengaluru
-- **Ayush Bhanja**, Dept. of CSE, RV University, Bengaluru
-- **Prof. Monesh N** (Faculty advisor), Dept. of CSE, RV University, Bengaluru
-
----
-
-## 🙏 Acknowledgments
-
-- Women Development & Child Welfare Department, Govt. of Andhra Pradesh, and the Ratan Tata Innovation Hub (RTIH): the hackathon that started SMILE
-- WHO GSED team and the D-score project (childdevdata, `dscore`)
-- UNICEF MICS, the DHS Program, Young Lives, ClinEpiDB and every cohort that shares child-development data openly
-- The open-source health community: HL7 FHIR, Open Health Stack, DHIS2, OpenSRP, Medic CHT
-
----
-
-## 📄 License
-
-Released under the [MIT License](LICENSE). Third-party instruments (e.g., ASQ, PEDS, M-CHAT-R/F, GSED) remain subject to their own licences and terms of use.
-
-<div align="center">
-
-**SMILE: because every child deserves to be noticed early.** 💛
-
-</div>
+## 📄 License & Ethics
+Code is released under the [MIT License](LICENSE). Third-party reference data and datasets remain under their respective licenses (see [`docs/DATASHEET.md`](docs/DATASHEET.md)). Screening is decision support, not diagnosis.

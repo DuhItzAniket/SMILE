@@ -1,0 +1,121 @@
+{
+  "model_version": "smile-global-prognostic-v2.0.0",
+  "model_family": "HistGradientBoostingClassifier (11 invariant features, monotone-constrained, country-balanced) + Platt + Mondrian Conformal",
+  "training_data": "childdevdata v1.1.0 (CC BY 4.0) harmonized onto WHO GSED D-score/DAZ (key=gsed2406)",
+  "target_definition": "Future visit (gap >= 30d) corrected DAZ < -1.0",
+  "generated_at": "2026-12-30T18:48:06.789796+00:00",
+  "onnx_filename": "prognostic_model.onnx",
+  "onnx_bytes": 73064,
+  "onnx_max_abs_diff": 7.587950540512492e-08,
+  "feature_names": [
+    "age_months",
+    "sex_male",
+    "is_preterm",
+    "current_daz",
+    "current_daz_corrected",
+    "res_language",
+    "res_fine_motor",
+    "res_gross_motor",
+    "res_social_cognitive",
+    "daz_slope_per_year",
+    "min_historical_daz"
+  ],
+  "feature_medians": [
+    9.199,
+    0.5,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "feature_default_semantics": "neutral clinical defaults (0.0 for missing domain residuals and first-visit DAZ slope; training median for age_months)",
+  "monotone_constraints": [
+    0,
+    0,
+    1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1
+  ],
+  "platt_a": 0.809343,
+  "platt_b": -0.091535,
+  "mondrian_alpha": 0.1,
+  "mondrian_q0": 0.427524,
+  "mondrian_q1": 0.867345,
+  "threshold_monitor": 0.1881,
+  "threshold_refer": 0.3444,
+  "country_intercept_offsets": {
+    "COL": -0.904,
+    "JAM": -1.0542,
+    "NLD": 1.7158,
+    "ZAF": 0.4998
+  },
+  "shap_method": "TreeSHAP (HistGradientBoosting)",
+  "global_feature_importance": [
+    {
+      "feature": "age_months",
+      "mean_abs_shap": 0.7209,
+      "normalized_share": 0.3438
+    },
+    {
+      "feature": "min_historical_daz",
+      "mean_abs_shap": 0.3476,
+      "normalized_share": 0.1658
+    },
+    {
+      "feature": "res_gross_motor",
+      "mean_abs_shap": 0.2244,
+      "normalized_share": 0.107
+    },
+    {
+      "feature": "res_language",
+      "mean_abs_shap": 0.211,
+      "normalized_share": 0.1006
+    },
+    {
+      "feature": "res_social_cognitive",
+      "mean_abs_shap": 0.1638,
+      "normalized_share": 0.0781
+    },
+    {
+      "feature": "current_daz_corrected",
+      "mean_abs_shap": 0.1406,
+      "normalized_share": 0.0671
+    },
+    {
+      "feature": "res_fine_motor",
+      "mean_abs_shap": 0.1118,
+      "normalized_share": 0.0533
+    },
+    {
+      "feature": "sex_male",
+      "mean_abs_shap": 0.0806,
+      "normalized_share": 0.0384
+    },
+    {
+      "feature": "current_daz",
+      "mean_abs_shap": 0.0708,
+      "normalized_share": 0.0338
+    },
+    {
+      "feature": "daz_slope_per_year",
+      "mean_abs_shap": 0.0253,
+      "normalized_share": 0.012
+    },
+    {
+      "feature": "is_preterm",
+      "mean_abs_shap": 0.0,
+      "normalized_share": 0.0
+    }
+  ]
+}

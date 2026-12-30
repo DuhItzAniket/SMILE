@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "smile-core"
+version = "2.0.0a1"
+description = "SMILE 2.0 clinical & psychometric core: WHO Child Growth Standards, corrected age, WHO GSED D-score/DAZ, CAT, M-CHAT-R, red flags, and Nurturing Care recommendations."
+requires-python = ">=3.11"
+license = {text = "MIT"}
+dependencies = [
+    "numpy>=1.26",
+    "pandas>=2.1",
+    "scipy>=1.11",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["smile_core*"]
+
+[tool.setuptools.package-data]
+smile_core = ["data/*.json", "data/*.csv", "data/who_growth/*.csv"]

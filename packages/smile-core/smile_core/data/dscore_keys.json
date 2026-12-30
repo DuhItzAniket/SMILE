@@ -1,0 +1,80 @@
+[
+  {
+    "key": "dutch",
+    "base_population": "dutch",
+    "n_items": 76.0,
+    "n_instruments": 1.0,
+    "intercept": 38.906,
+    "slope": 2.1044,
+    "from": -10.0,
+    "to": 80.0,
+    "by": 1.0,
+    "retired": 0,
+    "reference": "van Buuren 2014"
+  },
+  {
+    "key": "gcdg",
+    "base_population": "gcdg",
+    "n_items": 565.0,
+    "n_instruments": 13.0,
+    "intercept": 66.483757,
+    "slope": 2.075044,
+    "from": -10.0,
+    "to": 100.0,
+    "by": 1.0,
+    "retired": 0,
+    "reference": "Weber 2019"
+  },
+  {
+    "key": "gsed1912",
+    "base_population": "gcdg",
+    "n_items": 945.0,
+    "n_instruments": 20.0,
+    "intercept": 66.174355,
+    "slope": 2.073871,
+    "from": -10.0,
+    "to": 100.0,
+    "by": 1.0,
+    "retired": 0,
+    "reference": "Van Buuren 2025"
+  },
+  {
+    "key": "gsed2212",
+    "base_population": "phase1",
+    "n_items": 1478.0,
+    "n_instruments": 23.0,
+    "intercept": 54.939147,
+    "slope": 4.064264,
+    "from": -10.0,
+    "to": 100.0,
+    "by": 1.0,
+    "retired": 1,
+    "reference": "Van Buuren 2025"
+  },
+  {
+    "key": "gsed2406",
+    "base_population": "preliminary_standards",
+    "n_items": 1478.0,
+    "n_instruments": 23.0,
+    "intercept": 54.939147,
+    "slope": 4.064264,
+    "from": -10.0,
+    "to": 100.0,
+    "by": 1.0,
+    "retired": 0,
+    "reference": "Van Buuren 2025"
+  },
+  {
+    "key": "gsed2510",
+    "base_population": "preliminary_standards",
+    "n_items": 571.0,
+    "n_instruments": 4.0,
+    "intercept": 55.724132,
+    "slope": 3.603965,
+    "from": -10.0,
+    "to": 125.0,
+    "by": 1.0,
+    "retired": 0,
+    "reference": "In preparation"
+  }
+]

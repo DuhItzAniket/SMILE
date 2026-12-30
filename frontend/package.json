@@ -1,7 +1,7 @@
 {
-  "name": "smile-frontend",
+  "name": "smile-2-frontend",
   "private": true,
-  "version": "2.0.0",
+  "version": "2.0.0-alpha",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,21 +9,21 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "axios": "^1.6.5",
-    "jspdf": "^4.2.1",
-    "lucide-react": "^0.309.0",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0",
-    "react-router-dom": "^6.21.1",
-    "recharts": "^2.10.3"
+    "axios": "^1.7.7",
+    "jspdf": "^2.5.2",
+    "lucide-react": "^0.453.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.27.0",
+    "recharts": "^2.13.0"
   },
   "devDependencies": {
-    "@types/react": "^18.2.48",
-    "@types/react-dom": "^18.2.18",
-    "@vitejs/plugin-react": "^4.2.1",
-    "autoprefixer": "^10.4.16",
-    "postcss": "^8.4.33",
-    "tailwindcss": "^3.4.1",
-    "vite": "^5.0.11"
+    "@types/react": "^18.3.11",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.2",
+    "autoprefixer": "^10.4.20",
+    "postcss": "^8.4.47",
+    "tailwindcss": "^3.4.14",
+    "vite": "^5.4.9"
   }
 }

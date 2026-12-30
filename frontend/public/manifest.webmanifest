@@ -1,0 +1,10 @@
+{
+  "name": "SMILE 2.0 — Child Development Passport",
+  "short_name": "SMILE 2.0",
+  "description": "Global, offline-first early childhood development screening, growth monitoring, and nurturing care platform.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#0f766e",
+  "icons": []
+}

@@ -1,0 +1,4 @@
+stage,description,n_features,accuracy_mean,accuracy_std,balanced_accuracy_mean,macro_f1_mean,macro_f1_std,auroc_macro_ovr,auroc_medium_or_high_vs_low
+Stage 0: Full v1 features (with formula inputs),"Includes num_delays, domain delay flags, autism_risk, adhd_risk, behavior_risk — reproduces illusory v1 accuracy.",46,0.982,0.0075,0.6547,0.6535,0.0059,0.9516,0.9967
+Stage 1: Drop neuro-behavioral & risk-class labels,Removes autism/adhd/behavior risk columns used in formula; retains Developmental_Risk binary delay flags.,39,0.686,0.0235,0.376,0.3757,0.011,0.5754,0.5988
+Stage 2: Upstream features only (all formula inputs removed),"Retains DQ scores, nutrition, caregiving, birth status, behaviour_score, and demographics — collapses near chance.",33,0.651,0.0233,0.3283,0.3137,0.0114,0.4389,0.4776

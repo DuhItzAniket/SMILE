@@ -1,0 +1,175 @@
+{
+  "generated_at": "2026-12-30T18:39:03.705060+00:00",
+  "sources": {
+    "dscore": {
+      "license": "Apache-2.0",
+      "repo": "https://github.com/D-score/dscore",
+      "files": [
+        {
+          "file": "builtin_keys.rda",
+          "url": "https://raw.githubusercontent.com/D-score/dscore/master/data/builtin_keys.rda",
+          "sha256": "653c68238973ef5f4e78972a1f5bb559ba12c748ca4fbd79aeac539431aff867",
+          "bytes": 611
+        },
+        {
+          "file": "builtin_itembank.rda",
+          "url": "https://raw.githubusercontent.com/D-score/dscore/master/data/builtin_itembank.rda",
+          "sha256": "9bd804ea5756cfde280ddc800252e3cf73f9e4225922538d159edaf569f33626",
+          "bytes": 53583
+        },
+        {
+          "file": "builtin_itemtable.rda",
+          "url": "https://raw.githubusercontent.com/D-score/dscore/master/data/builtin_itemtable.rda",
+          "sha256": "5dd65b5cc4d93c3344b149b3a72a03489d6626193fdc2ed38f2986167ffe4255",
+          "bytes": 60099
+        },
+        {
+          "file": "builtin_domaintable.rda",
+          "url": "https://raw.githubusercontent.com/D-score/dscore/master/data/builtin_domaintable.rda",
+          "sha256": "4ed671e02b061c3ed0f5ffc216d47262b90ca32993f9a1b8f606c609a9a062cb",
+          "bytes": 1729
+        },
+        {
+          "file": "builtin_references.rda",
+          "url": "https://raw.githubusercontent.com/D-score/dscore/master/data/builtin_references.rda",
+          "sha256": "fd43dd73f59e73f84972d95e504e83e93dfa68eee54d5d7dde96dd43b6be8822",
+          "bytes": 252767
+        },
+        {
+          "file": "sample_sf.rda",
+          "url": "https://raw.githubusercontent.com/D-score/dscore/master/data/sample_sf.rda",
+          "sha256": "8ffd14338f86417ce1c5d2d0df085f9e3068c4158860a54f8d07e6b01faf610f",
+          "bytes": 693
+        },
+        {
+          "file": "sample_lf.rda",
+          "url": "https://raw.githubusercontent.com/D-score/dscore/master/data/sample_lf.rda",
+          "sha256": "967074318f9a4c48859273024c47a5696ed8e84477195c94a572f14b7e0d222e",
+          "bytes": 785
+        }
+      ]
+    },
+    "who_growth_standards": {
+      "license": "WHO Child Growth Standards (public reference tables via WorldHealthOrganization/anthro GPL-3 data-raw)",
+      "repo": "https://github.com/WorldHealthOrganization/anthro",
+      "files": [
+        {
+          "file": "lenanthro.txt",
+          "csv": "lenanthro.csv",
+          "rows": 3654,
+          "url": "https://raw.githubusercontent.com/WorldHealthOrganization/anthro/master/data-raw/growthstandards/lenanthro.txt",
+          "sha256": "709f7a11881451daf7820f022d363d5bdb93746b5361d6bd9218af6ff838e0c2"
+        },
+        {
+          "file": "weianthro.txt",
+          "csv": "weianthro.csv",
+          "rows": 3654,
+          "url": "https://raw.githubusercontent.com/WorldHealthOrganization/anthro/master/data-raw/growthstandards/weianthro.txt",
+          "sha256": "bc15a6a623dd1d5beaeed1497666332aa54bc4ccd15ff9658c487d79694ab77b"
+        },
+        {
+          "file": "wflanthro.txt",
+          "csv": "wflanthro.csv",
+          "rows": 1302,
+          "url": "https://raw.githubusercontent.com/WorldHealthOrganization/anthro/master/data-raw/growthstandards/wflanthro.txt",
+          "sha256": "ad470cf41b147bd2a16026e57fd17968df7bf746b9f0bf2ff85df95239643778"
+        },
+        {
+          "file": "wfhanthro.txt",
+          "csv": "wfhanthro.csv",
+          "rows": 1102,
+          "url": "https://raw.githubusercontent.com/WorldHealthOrganization/anthro/master/data-raw/growthstandards/wfhanthro.txt",
+          "sha256": "0050d31041c2f7d4f8a34f27e8066fd73a24806835b9e4a0de1a7ee46d54d582"
+        },
+        {
+          "file": "hcanthro.txt",
+          "csv": "hcanthro.csv",
+          "rows": 3654,
+          "url": "https://raw.githubusercontent.com/WorldHealthOrganization/anthro/master/data-raw/growthstandards/hcanthro.txt",
+          "sha256": "e794e46f06b91223ad2c6435148dc08794a1d75b67613a652c3151201a98bf7c"
+        },
+        {
+          "file": "acanthro.txt",
+          "csv": "acanthro.csv",
+          "rows": 3472,
+          "url": "https://raw.githubusercontent.com/WorldHealthOrganization/anthro/master/data-raw/growthstandards/acanthro.txt",
+          "sha256": "1b588802bc66534abb42ead27fe6f8e8d62b26967d764eecf16d0f4a8660a7bd"
+        },
+        {
+          "file": "bmianthro.txt",
+          "csv": "bmianthro.csv",
+          "rows": 3654,
+          "url": "https://raw.githubusercontent.com/WorldHealthOrganization/anthro/master/data-raw/growthstandards/bmianthro.txt",
+          "sha256": "78a4364e99303114fb2c458d28d64c6d10ac33832a5d5b2d437bc5cea1c93a0d"
+        }
+      ]
+    },
+    "childdevdata": {
+      "license": "CC BY 4.0",
+      "doi": "10.5281/zenodo.4700229",
+      "repo": "https://github.com/D-score/childdevdata",
+      "files": [
+        {
+          "file": "gcdg_chl_1.rda",
+          "url": "https://raw.githubusercontent.com/D-score/childdevdata/master/data/gcdg_chl_1.rda",
+          "sha256": "45e1bf15237dd733a6085dcefaa253a0a22e8d6bfb1d9788f5fae7b42122584a",
+          "bytes": 21720
+        },
+        {
+          "file": "gcdg_chn.rda",
+          "url": "https://raw.githubusercontent.com/D-score/childdevdata/master/data/gcdg_chn.rda",
+          "sha256": "e1634b884740449ad9b795519f152b7af2ba35b5db5750bc334d2c66ff5da786",
+          "bytes": 11114
+        },
+        {
+          "file": "gcdg_col_lt42m.rda",
+          "url": "https://raw.githubusercontent.com/D-score/childdevdata/master/data/gcdg_col_lt42m.rda",
+          "sha256": "ff965968ab4a572152425050affbadb7acfff2dcdaa5b194f38ede825391e375",
+          "bytes": 108097
+        },
+        {
+          "file": "gcdg_col_lt45m.rda",
+          "url": "https://raw.githubusercontent.com/D-score/childdevdata/master/data/gcdg_col_lt45m.rda",
+          "sha256": "4feb71b22ee21a8dca7bb28877d233cce7e3d42703d3fe861b56c5bd17da0546",
+          "bytes": 50145
+        },
+        {
+          "file": "gcdg_ecu.rda",
+          "url": "https://raw.githubusercontent.com/D-score/childdevdata/master/data/gcdg_ecu.rda",
+          "sha256": "9b66c373334fdb85b7e1e34b7e1a488782d8e6a62d37b72806e3f09b8a5c77e2",
+          "bytes": 4638
+        },
+        {
+          "file": "gcdg_jam_lbw.rda",
+          "url": "https://raw.githubusercontent.com/D-score/childdevdata/master/data/gcdg_jam_lbw.rda",
+          "sha256": "1bc1e81c2f46de07f4ca94eb25c7b7a18793dc155d5d22e7fc99e440c8b657fa",
+          "bytes": 12250
+        },
+        {
+          "file": "gcdg_jam_stunted.rda",
+          "url": "https://raw.githubusercontent.com/D-score/childdevdata/master/data/gcdg_jam_stunted.rda",
+          "sha256": "82a59680a8ef8f604bb9058917a844a361d2985f615c0ffc8faf42765f4d8862",
+          "bytes": 16697
+        },
+        {
+          "file": "gcdg_mdg.rda",
+          "url": "https://raw.githubusercontent.com/D-score/childdevdata/master/data/gcdg_mdg.rda",
+          "sha256": "2317f1c8c98c2e72be311e94415931bf4c4432216b0352a8bfcc8f3270274b97",
+          "bytes": 3377
+        },
+        {
+          "file": "gcdg_nld_smocc.rda",
+          "url": "https://raw.githubusercontent.com/D-score/childdevdata/master/data/gcdg_nld_smocc.rda",
+          "sha256": "765e83cfcbdf21c2e1925259ee2f5ff5dab5553d5c0a73fe35c3b9204552ba92",
+          "bytes": 79844
+        },
+        {
+          "file": "gcdg_zaf.rda",
+          "url": "https://raw.githubusercontent.com/D-score/childdevdata/master/data/gcdg_zaf.rda",
+          "sha256": "79d07e10445526fa3ead9493ce898fb9e1ae96631d97e3a537d098130806e4cf",
+          "bytes": 84276
+        }
+      ]
+    }
+  }
+}

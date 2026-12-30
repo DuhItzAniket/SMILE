@@ -1,0 +1,646 @@
+{
+  "study": "Study 2 (Paper B): Globally Transportable Prognostic Model of Early Developmental Delay",
+  "generated_at": "2026-12-30T18:48:06.790325+00:00",
+  "dataset": {
+    "source": "childdevdata v1.1.0 (CC BY 4.0, DOI: 10.5281/zenodo.4700229)",
+    "n_transitions": 13746,
+    "n_children": 3445,
+    "n_countries": 4,
+    "countries": [
+      "COL",
+      "JAM",
+      "NLD",
+      "ZAF"
+    ],
+    "target_prevalence": 0.2259,
+    "target_definition": "Prospective next-visit corrected DAZ < -1.0 (gap >= 30 days)",
+    "features_used": [
+      "age_months",
+      "sex_male",
+      "is_preterm",
+      "current_daz",
+      "current_daz_corrected",
+      "res_language",
+      "res_fine_motor",
+      "res_gross_motor",
+      "res_social_cognitive",
+      "daz_slope_per_year",
+      "min_historical_daz"
+    ]
+  },
+  "naive_19feat_hgb_shortcut_ablation": {
+    "n_features": 19,
+    "shortcut_features_included": [
+      "horizon_months",
+      "gagebrth_days_imputed",
+      "gagebrth_missing",
+      "current_d",
+      "current_sem",
+      "n_items",
+      "pass_proportion",
+      "has_prior_visit"
+    ],
+    "loco_pooled_auroc": 0.5284,
+    "loco_macro_auroc": 0.7204,
+    "per_country_auroc": {
+      "COL": 0.8725,
+      "JAM": 0.9386,
+      "NLD": 0.498,
+      "ZAF": 0.5726
+    }
+  },
+  "grouped_cv_5fold": {
+    "rule_baseline": {
+      "n": 13746,
+      "prevalence": 0.2259,
+      "auroc": 0.7196,
+      "auprc": 0.4365,
+      "brier": 0.1705,
+      "log_loss": 0.5135,
+      "ece": 0.1049,
+      "cal_slope": 0.7714,
+      "cal_intercept": -0.7193,
+      "at_threshold": {
+        "threshold": 0.25,
+        "sensitivity": 0.7836,
+        "specificity": 0.5101,
+        "ppv": 0.3182,
+        "npv": 0.8898,
+        "referrals_per_100": 55.6
+      }
+    },
+    "regularized_logistic": {
+      "n": 13746,
+      "prevalence": 0.2259,
+      "auroc": 0.7833,
+      "auprc": 0.4879,
+      "brier": 0.1442,
+      "log_loss": 0.441,
+      "ece": 0.0191,
+      "cal_slope": 0.9966,
+      "cal_intercept": -0.0035,
+      "at_threshold": {
+        "threshold": 0.25,
+        "sensitivity": 0.7008,
+        "specificity": 0.716,
+        "ppv": 0.4186,
+        "npv": 0.8913,
+        "referrals_per_100": 37.8
+      }
+    },
+    "hist_gbdt_monotone": {
+      "n": 13746,
+      "prevalence": 0.2259,
+      "auroc": 0.7981,
+      "auprc": 0.5022,
+      "brier": 0.1405,
+      "log_loss": 0.4284,
+      "ece": 0.0075,
+      "cal_slope": 1.0386,
+      "cal_intercept": 0.0351,
+      "at_threshold": {
+        "threshold": 0.25,
+        "sensitivity": 0.762,
+        "specificity": 0.695,
+        "ppv": 0.4216,
+        "npv": 0.9091,
+        "referrals_per_100": 40.8
+      }
+    },
+    "lightgbm_monotone": {
+      "n": 13746,
+      "prevalence": 0.2259,
+      "auroc": 0.7989,
+      "auprc": 0.5046,
+      "brier": 0.1402,
+      "log_loss": 0.4276,
+      "ece": 0.0079,
+      "cal_slope": 1.0439,
+      "cal_intercept": 0.0388,
+      "at_threshold": {
+        "threshold": 0.25,
+        "sensitivity": 0.7694,
+        "specificity": 0.6921,
+        "ppv": 0.4217,
+        "npv": 0.9114,
+        "referrals_per_100": 41.2
+      }
+    }
+  },
+  "leave_one_country_out_pooled": {
+    "rule_baseline": {
+      "n": 13746,
+      "prevalence": 0.2259,
+      "auroc": 0.7196,
+      "auprc": 0.4365,
+      "brier": 0.1705,
+      "log_loss": 0.5135,
+      "ece": 0.1049,
+      "cal_slope": 0.7714,
+      "cal_intercept": -0.7193,
+      "at_threshold": {
+        "threshold": 0.25,
+        "sensitivity": 0.7836,
+        "specificity": 0.5101,
+        "ppv": 0.3182,
+        "npv": 0.8898,
+        "referrals_per_100": 55.6
+      },
+      "macro_auroc": 0.7871
+    },
+    "regularized_logistic": {
+      "n": 13746,
+      "prevalence": 0.2259,
+      "auroc": 0.5213,
+      "auprc": 0.2309,
+      "brier": 0.2182,
+      "log_loss": 0.8732,
+      "ece": 0.1888,
+      "cal_slope": 0.0063,
+      "cal_intercept": -1.2116,
+      "at_threshold": {
+        "threshold": 0.25,
+        "sensitivity": 0.0934,
+        "specificity": 0.8791,
+        "ppv": 0.184,
+        "npv": 0.7687,
+        "referrals_per_100": 11.5
+      },
+      "macro_auroc": 0.7082
+    },
+    "hist_gbdt_monotone": {
+      "n": 13746,
+      "prevalence": 0.2259,
+      "auroc": 0.7317,
+      "auprc": 0.4088,
+      "brier": 0.1913,
+      "log_loss": 0.6322,
+      "ece": 0.1663,
+      "cal_slope": 0.9307,
+      "cal_intercept": 1.4522,
+      "at_threshold": {
+        "threshold": 0.25,
+        "sensitivity": 0.0023,
+        "specificity": 0.9963,
+        "ppv": 0.1522,
+        "npv": 0.7739,
+        "referrals_per_100": 0.3
+      },
+      "macro_auroc": 0.7484
+    },
+    "lightgbm_monotone": {
+      "n": 13746,
+      "prevalence": 0.2259,
+      "auroc": 0.7414,
+      "auprc": 0.4113,
+      "brier": 0.1965,
+      "log_loss": 0.6675,
+      "ece": 0.1775,
+      "cal_slope": 0.9534,
+      "cal_intercept": 1.7325,
+      "at_threshold": {
+        "threshold": 0.25,
+        "sensitivity": 0.0026,
+        "specificity": 0.996,
+        "ppv": 0.1569,
+        "npv": 0.7739,
+        "referrals_per_100": 0.4
+      },
+      "macro_auroc": 0.7518
+    }
+  },
+  "leave_one_country_out_recalibrated_pooled": {
+    "rule_baseline": {
+      "n": 13746,
+      "prevalence": 0.2259,
+      "auroc": 0.7196,
+      "auprc": 0.4365,
+      "brier": 0.1705,
+      "log_loss": 0.5135,
+      "ece": 0.1049,
+      "cal_slope": 0.7714,
+      "cal_intercept": -0.7193,
+      "at_threshold": {
+        "threshold": 0.25,
+        "sensitivity": 0.7836,
+        "specificity": 0.5101,
+        "ppv": 0.3182,
+        "npv": 0.8898,
+        "referrals_per_100": 55.6
+      },
+      "macro_auroc": 0.7871
+    },
+    "regularized_logistic": {
+      "n": 13746,
+      "prevalence": 0.2259,
+      "auroc": 0.5462,
+      "auprc": 0.2383,
+      "brier": 0.2288,
+      "log_loss": 0.7831,
+      "ece": 0.1699,
+      "cal_slope": 0.0579,
+      "cal_intercept": -1.1163,
+      "at_threshold": {
+        "threshold": 0.25,
+        "sensitivity": 0.3997,
+        "specificity": 0.6653,
+        "ppv": 0.2584,
+        "npv": 0.7916,
+        "referrals_per_100": 34.9
+      },
+      "macro_auroc": 0.7082
+    },
+    "hist_gbdt_monotone": {
+      "n": 13746,
+      "prevalence": 0.2259,
+      "auroc": 0.7445,
+      "auprc": 0.428,
+      "brier": 0.1523,
+      "log_loss": 0.4643,
+      "ece": 0.0286,
+      "cal_slope": 0.9122,
+      "cal_intercept": -0.0835,
+      "at_threshold": {
+        "threshold": 0.25,
+        "sensitivity": 0.7514,
+        "specificity": 0.624,
+        "ppv": 0.3683,
+        "npv": 0.8958,
+        "referrals_per_100": 46.1
+      },
+      "macro_auroc": 0.7484
+    },
+    "lightgbm_monotone": {
+      "n": 13746,
+      "prevalence": 0.2259,
+      "auroc": 0.7545,
+      "auprc": 0.437,
+      "brier": 0.1508,
+      "log_loss": 0.4602,
+      "ece": 0.0144,
+      "cal_slope": 0.9488,
+      "cal_intercept": -0.0486,
+      "at_threshold": {
+        "threshold": 0.25,
+        "sensitivity": 0.724,
+        "specificity": 0.6686,
+        "ppv": 0.3893,
+        "npv": 0.8925,
+        "referrals_per_100": 42.0
+      },
+      "macro_auroc": 0.7518
+    }
+  },
+  "leave_one_country_out_by_country": [
+    {
+      "country": "COL",
+      "n": 591,
+      "n_children": 591,
+      "prevalence": 0.0203,
+      "logistic_auroc": 0.8716,
+      "hist_gbdt_auroc": 0.8489,
+      "hist_gbdt_brier_zeroshot": 0.0184,
+      "hist_gbdt_brier_recalibrated": 0.0175,
+      "hist_gbdt_ece_zeroshot": 0.0279,
+      "hist_gbdt_ece_recalibrated": 0.0062,
+      "intercept_shift_delta": -0.904,
+      "lightgbm_auroc": 0.849,
+      "rule_auroc": 0.8889
+    },
+    {
+      "country": "JAM",
+      "n": 446,
+      "n_children": 376,
+      "prevalence": 0.0135,
+      "logistic_auroc": 0.872,
+      "hist_gbdt_auroc": 0.8686,
+      "hist_gbdt_brier_zeroshot": 0.0137,
+      "hist_gbdt_brier_recalibrated": 0.0129,
+      "hist_gbdt_ece_zeroshot": 0.0232,
+      "hist_gbdt_ece_recalibrated": 0.0005,
+      "intercept_shift_delta": -1.0542,
+      "lightgbm_auroc": 0.864,
+      "rule_auroc": 0.9426
+    },
+    {
+      "country": "NLD",
+      "n": 12182,
+      "n_children": 1997,
+      "prevalence": 0.2516,
+      "logistic_auroc": 0.4942,
+      "hist_gbdt_auroc": 0.7122,
+      "hist_gbdt_brier_zeroshot": 0.2125,
+      "hist_gbdt_brier_recalibrated": 0.1684,
+      "hist_gbdt_ece_zeroshot": 0.1875,
+      "hist_gbdt_ece_recalibrated": 0.0312,
+      "intercept_shift_delta": 1.7158,
+      "lightgbm_auroc": 0.7239,
+      "rule_auroc": 0.7014
+    },
+    {
+      "country": "ZAF",
+      "n": 527,
+      "n_children": 481,
+      "prevalence": 0.0417,
+      "logistic_auroc": 0.5949,
+      "hist_gbdt_auroc": 0.5639,
+      "hist_gbdt_brier_zeroshot": 0.0451,
+      "hist_gbdt_brier_recalibrated": 0.0496,
+      "hist_gbdt_ece_zeroshot": 0.0452,
+      "hist_gbdt_ece_recalibrated": 0.0481,
+      "intercept_shift_delta": 0.4998,
+      "lightgbm_auroc": 0.5703,
+      "rule_auroc": 0.6153
+    }
+  ],
+  "leakage_checks": {
+    "loco_macro_auroc": 0.7484,
+    "loco_pooled_zeroshot_auroc": 0.7317,
+    "loco_pooled_recalibrated_auroc": 0.7445,
+    "alarm_band": [
+      0.65,
+      0.95
+    ],
+    "passed_alarm_gate": true,
+    "label_permutation_auroc": 0.508,
+    "country_identifiers_excluded": true,
+    "protocol_shortcuts_excluded": true,
+    "future_visit_info_excluded": true
+  },
+  "held_out_test": {
+    "n_test_transitions": 2102,
+    "n_test_children": 517,
+    "metrics": {
+      "n": 2102,
+      "prevalence": 0.2388,
+      "auroc": 0.7951,
+      "auprc": 0.5207,
+      "brier": 0.146,
+      "log_loss": 0.4432,
+      "ece": 0.0314,
+      "cal_slope": 1.2078,
+      "cal_intercept": 0.2563,
+      "at_threshold": {
+        "threshold": 0.344,
+        "sensitivity": 0.5896,
+        "specificity": 0.7987,
+        "ppv": 0.479,
+        "npv": 0.8612,
+        "referrals_per_100": 29.4
+      }
+    },
+    "conformal": {
+      "alpha": 0.1,
+      "target_coverage": 0.9,
+      "q0_low_risk_max_p": 0.4275,
+      "q1_high_risk_max_1_minus_p": 0.8673,
+      "test_overall_coverage": 0.9015,
+      "test_class0_coverage": 0.8956,
+      "test_class1_coverage": 0.9203,
+      "test_singleton_rate": 0.5561,
+      "test_abstention_rate": 0.4439,
+      "test_empty_set_rate": 0.0
+    },
+    "decision_curve": [
+      {
+        "threshold": 0.05,
+        "net_benefit_model": 0.2031,
+        "net_benefit_rule": 0.1041,
+        "net_benefit_refer_all": 0.1988,
+        "net_benefit_refer_none": 0.0
+      },
+      {
+        "threshold": 0.1,
+        "net_benefit_model": 0.1767,
+        "net_benefit_rule": 0.0967,
+        "net_benefit_refer_all": 0.1542,
+        "net_benefit_refer_none": 0.0
+      },
+      {
+        "threshold": 0.15,
+        "net_benefit_model": 0.1517,
+        "net_benefit_rule": 0.0883,
+        "net_benefit_refer_all": 0.1045,
+        "net_benefit_refer_none": 0.0
+      },
+      {
+        "threshold": 0.2,
+        "net_benefit_model": 0.1321,
+        "net_benefit_rule": 0.079,
+        "net_benefit_refer_all": 0.0485,
+        "net_benefit_refer_none": 0.0
+      },
+      {
+        "threshold": 0.25,
+        "net_benefit_model": 0.1078,
+        "net_benefit_rule": 0.0683,
+        "net_benefit_refer_all": -0.0149,
+        "net_benefit_refer_none": 0.0
+      },
+      {
+        "threshold": 0.3,
+        "net_benefit_model": 0.0833,
+        "net_benefit_rule": 0.0562,
+        "net_benefit_refer_all": -0.0874,
+        "net_benefit_refer_none": 0.0
+      },
+      {
+        "threshold": 0.35,
+        "net_benefit_model": 0.0581,
+        "net_benefit_rule": 0.0422,
+        "net_benefit_refer_all": -0.171,
+        "net_benefit_refer_none": 0.0
+      },
+      {
+        "threshold": 0.4,
+        "net_benefit_model": 0.0396,
+        "net_benefit_rule": 0.0258,
+        "net_benefit_refer_all": -0.2686,
+        "net_benefit_refer_none": 0.0
+      },
+      {
+        "threshold": 0.45,
+        "net_benefit_model": 0.0168,
+        "net_benefit_rule": 0.0065,
+        "net_benefit_refer_all": -0.384,
+        "net_benefit_refer_none": 0.0
+      },
+      {
+        "threshold": 0.5,
+        "net_benefit_model": 0.0157,
+        "net_benefit_rule": -0.0167,
+        "net_benefit_refer_all": -0.5224,
+        "net_benefit_refer_none": 0.0
+      }
+    ],
+    "fairness_subgroups": {
+      "sex_group": [
+        {
+          "group": "female",
+          "n": 1024,
+          "prevalence": 0.208,
+          "auroc": 0.8047,
+          "ece": 0.0278,
+          "sensitivity": 0.5305,
+          "specificity": 0.8348
+        },
+        {
+          "group": "male",
+          "n": 1078,
+          "prevalence": 0.2681,
+          "auroc": 0.7827,
+          "ece": 0.0376,
+          "sensitivity": 0.6332,
+          "specificity": 0.7617
+        }
+      ],
+      "age_band": [
+        {
+          "group": "0-12m",
+          "n": 1251,
+          "prevalence": 0.3205,
+          "auroc": 0.7286,
+          "ece": 0.0369,
+          "sensitivity": 0.6584,
+          "specificity": 0.6529
+        },
+        {
+          "group": "12-24m",
+          "n": 840,
+          "prevalence": 0.1202,
+          "auroc": 0.816,
+          "ece": 0.0278,
+          "sensitivity": 0.3168,
+          "specificity": 0.9635
+        }
+      ],
+      "preterm_group": [
+        {
+          "group": "preterm",
+          "n": 122,
+          "prevalence": 0.1967,
+          "auroc": 0.8455,
+          "ece": 0.0566,
+          "sensitivity": 0.625,
+          "specificity": 0.8469
+        },
+        {
+          "group": "term_or_unknown",
+          "n": 1980,
+          "prevalence": 0.2414,
+          "auroc": 0.7917,
+          "ece": 0.0308,
+          "sensitivity": 0.5879,
+          "specificity": 0.7956
+        }
+      ],
+      "country": [
+        {
+          "group": "COL",
+          "n": 89,
+          "prevalence": 0.0225,
+          "auroc": 0.9655,
+          "ece": 0.0231,
+          "sensitivity": 0.0,
+          "specificity": 1.0
+        },
+        {
+          "group": "JAM",
+          "n": 66,
+          "prevalence": 0.0,
+          "auroc": null,
+          "ece": 0.0348,
+          "sensitivity": null,
+          "specificity": 1.0
+        },
+        {
+          "group": "NLD",
+          "n": 1865,
+          "prevalence": 0.2654,
+          "auroc": 0.7704,
+          "ece": 0.0334,
+          "sensitivity": 0.598,
+          "specificity": 0.7657
+        },
+        {
+          "group": "ZAF",
+          "n": 82,
+          "prevalence": 0.061,
+          "auroc": 0.5506,
+          "ece": 0.0283,
+          "sensitivity": 0.0,
+          "specificity": 0.987
+        }
+      ]
+    }
+  },
+  "calibration_and_thresholds": {
+    "platt_a": 0.8093,
+    "platt_b": -0.0915,
+    "threshold_monitor": 0.1881,
+    "threshold_refer": 0.3444
+  },
+  "shap_method": "TreeSHAP (HistGradientBoosting)",
+  "global_feature_importance": [
+    {
+      "feature": "age_months",
+      "mean_abs_shap": 0.7209,
+      "normalized_share": 0.3438
+    },
+    {
+      "feature": "min_historical_daz",
+      "mean_abs_shap": 0.3476,
+      "normalized_share": 0.1658
+    },
+    {
+      "feature": "res_gross_motor",
+      "mean_abs_shap": 0.2244,
+      "normalized_share": 0.107
+    },
+    {
+      "feature": "res_language",
+      "mean_abs_shap": 0.211,
+      "normalized_share": 0.1006
+    },
+    {
+      "feature": "res_social_cognitive",
+      "mean_abs_shap": 0.1638,
+      "normalized_share": 0.0781
+    },
+    {
+      "feature": "current_daz_corrected",
+      "mean_abs_shap": 0.1406,
+      "normalized_share": 0.0671
+    },
+    {
+      "feature": "res_fine_motor",
+      "mean_abs_shap": 0.1118,
+      "normalized_share": 0.0533
+    },
+    {
+      "feature": "sex_male",
+      "mean_abs_shap": 0.0806,
+      "normalized_share": 0.0384
+    },
+    {
+      "feature": "current_daz",
+      "mean_abs_shap": 0.0708,
+      "normalized_share": 0.0338
+    },
+    {
+      "feature": "daz_slope_per_year",
+      "mean_abs_shap": 0.0253,
+      "normalized_share": 0.012
+    },
+    {
+      "feature": "is_preterm",
+      "mean_abs_shap": 0.0,
+      "normalized_share": 0.0
+    }
+  ],
+  "onnx_verification": {
+    "size_bytes": 73064,
+    "max_abs_diff": 7.587950540512492e-08,
+    "passed": true
+  }
+}

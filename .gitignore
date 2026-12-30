@@ -1,0 +1,41 @@
+# External / restricted / cached datasets (never commit raw third-party datasets)
+data/external/
+*.rda
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+dist/
+build/
+
+# Databases & runtime files
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Environment / secrets
+.env
+.env.local
+.env.*.local
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+node_modules/
+.vite/
+
+# OS / Editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
