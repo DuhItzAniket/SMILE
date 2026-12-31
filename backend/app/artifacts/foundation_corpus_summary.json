@@ -1,9 +1,10 @@
 {
-  "generated_at": "2026-12-30T19:59:42.545054+00:00",
+  "generated_at": "2026-12-31T20:21:02.189413+00:00",
   "vocab_size": 4608,
   "max_seq_len": 32,
   "n_sources": 15,
   "total_records": 363399,
+  "n_unique_groups": 345765,
   "total_observed_tokens": 3650047,
   "target_counts": {
     "stunting": 28021,
@@ -18,6 +19,7 @@
       "source_id": 0,
       "name": "childdevdata_v1.1",
       "n_records": 28465,
+      "n_unique_groups": 10831,
       "avg_tokens_per_record": 22.09,
       "labeled_targets": {
         "dev_delay": 26332
@@ -30,6 +32,7 @@
       "source_id": 1,
       "name": "cdc_nhanes_2011_2023",
       "n_records": 18549,
+      "n_unique_groups": 18549,
       "avg_tokens_per_record": 12.38,
       "labeled_targets": {
         "stunting": 5621,
@@ -52,6 +55,7 @@
       "source_id": 2,
       "name": "zenodo_drc_dhs_2023_24",
       "n_records": 10745,
+      "n_unique_groups": 10745,
       "avg_tokens_per_record": 14.5,
       "labeled_targets": {
         "stunting": 10745,
@@ -67,6 +71,7 @@
       "source_id": 3,
       "name": "zenodo_chn_qinghai_yyb",
       "n_records": 8421,
+      "n_unique_groups": 8421,
       "avg_tokens_per_record": 10.98,
       "labeled_targets": {
         "stunting": 8360,
@@ -81,6 +86,7 @@
       "source_id": 4,
       "name": "zenodo_mmr_stunting_wash",
       "n_records": 1207,
+      "n_unique_groups": 1207,
       "avg_tokens_per_record": 8.29,
       "labeled_targets": {
         "stunting": 1207
@@ -94,6 +100,7 @@
       "source_id": 5,
       "name": "zenodo_nga_double_burden",
       "n_records": 1200,
+      "n_unique_groups": 1200,
       "avg_tokens_per_record": 13.98,
       "labeled_targets": {},
       "license": "CC0",
@@ -105,6 +112,7 @@
       "source_id": 6,
       "name": "zenodo_zaf_limpopo_chw_ecd",
       "n_records": 1095,
+      "n_unique_groups": 1095,
       "avg_tokens_per_record": 13.79,
       "labeled_targets": {
         "stunting": 1095,
@@ -119,6 +127,7 @@
       "source_id": 7,
       "name": "zenodo_mli_irc_cmam",
       "n_records": 420,
+      "n_unique_groups": 420,
       "avg_tokens_per_record": 16.01,
       "labeled_targets": {
         "stunting": 328,
@@ -134,6 +143,7 @@
       "source_id": 8,
       "name": "zenodo_zmb_chw_bsid",
       "n_records": 377,
+      "n_unique_groups": 377,
       "avg_tokens_per_record": 11.77,
       "labeled_targets": {
         "stunting": 359,
@@ -149,6 +159,7 @@
       "source_id": 9,
       "name": "zenodo_tza_arusha_endip",
       "n_records": 306,
+      "n_unique_groups": 306,
       "avg_tokens_per_record": 14.0,
       "labeled_targets": {
         "stunting": 306,
@@ -164,6 +175,7 @@
       "source_id": 10,
       "name": "unicef_sdmx_nutrition",
       "n_records": 251822,
+      "n_unique_groups": 251822,
       "avg_tokens_per_record": 9.0,
       "labeled_targets": {
         "epi_risk_norm": 251822
@@ -177,6 +189,7 @@
       "source_id": 11,
       "name": "unicef_sdmx_ecd",
       "n_records": 12600,
+      "n_unique_groups": 12600,
       "avg_tokens_per_record": 8.0,
       "labeled_targets": {
         "epi_risk_norm": 12600
@@ -190,6 +203,7 @@
       "source_id": 12,
       "name": "ifrc_redcross_appeals",
       "n_records": 3330,
+      "n_unique_groups": 3330,
       "avg_tokens_per_record": 5.84,
       "labeled_targets": {
         "epi_risk_norm": 3211
@@ -203,6 +217,7 @@
       "source_id": 13,
       "name": "hdx_ipc_acute_malnutrition",
       "n_records": 487,
+      "n_unique_groups": 487,
       "avg_tokens_per_record": 4.17,
       "labeled_targets": {
         "epi_risk_norm": 293
@@ -221,6 +236,7 @@
       "source_id": 14,
       "name": "unicef_who_wb_jme_2025",
       "n_records": 24375,
+      "n_unique_groups": 24375,
       "avg_tokens_per_record": 4.0,
       "labeled_targets": {
         "epi_risk_norm": 24375
@@ -231,7 +247,9 @@
       "sha256_prefix": "451b37882cc6"
     }
   ],
-  "corpus_npz_bytes": 5516107,
-  "finetune_npz_bytes": 507697,
-  "finetune_transitions": 13746
+  "corpus_npz_bytes": 5998310,
+  "finetune_npz_bytes": 518390,
+  "finetune_transitions": 13746,
+  "finetune_max_seq_len": 10,
+  "finetune_country_context_stripped": true
 }

@@ -165,6 +165,8 @@ class CorpusBuilder:
         self.targets: list[np.ndarray] = []
         self.tmasks: list[np.ndarray] = []
         self.sids: list[np.ndarray] = []
+        self.gids: list[np.ndarray] = []
+        self._next_group_id: int = 1
         self.source_stats: list[dict[str, Any]] = []
 
     def add_records(
@@ -172,10 +174,13 @@ class CorpusBuilder:
         source_id: int,
         rows_kv: list[tuple[list[tuple[int, float]], dict[int, float]]],
         meta: dict[str, Any],
+        group_keys: list[str] | None = None,
     ) -> None:
         if not rows_kv:
             return
         n = len(rows_kv)
+        if group_keys is not None and len(group_keys) != n:
+            raise ValueError(f"group_keys length ({len(group_keys)}) != rows_kv length ({n})")
         tid_arr = np.zeros((n, MAX_SEQ_LEN), dtype=np.uint16)
         val_arr = np.zeros((n, MAX_SEQ_LEN), dtype=np.float32)
         mod_arr = np.zeros((n, MAX_SEQ_LEN), dtype=np.uint8)
@@ -183,6 +188,20 @@ class CorpusBuilder:
         tgt_arr = np.zeros((n, len(TARGET_NAMES)), dtype=np.float32)
         tmk_arr = np.zeros((n, len(TARGET_NAMES)), dtype=bool)
         sid_arr = np.full(n, source_id, dtype=np.uint8)
+
+        if group_keys is not None:
+            gmap: dict[str, int] = {}
+            gid_arr = np.empty(n, dtype=np.int32)
+            for i, gkey in enumerate(group_keys):
+                gid = gmap.get(gkey)
+                if gid is None:
+                    gid = self._next_group_id
+                    self._next_group_id += 1
+                    gmap[gkey] = gid
+                gid_arr[i] = gid
+        else:
+            gid_arr = np.arange(self._next_group_id, self._next_group_id + n, dtype=np.int32)
+            self._next_group_id += n
 
         for i, (pairs, tgts) in enumerate(rows_kv):
             for j, (tid, v) in enumerate(pairs[:MAX_SEQ_LEN]):
@@ -204,17 +223,19 @@ class CorpusBuilder:
         self.targets.append(tgt_arr)
         self.tmasks.append(tmk_arr)
         self.sids.append(sid_arr)
+        self.gids.append(gid_arr)
 
         stat = {
             "source_id": source_id,
             "name": SOURCE_NAMES[source_id],
             "n_records": int(n),
+            "n_unique_groups": int(len(np.unique(gid_arr))),
             "avg_tokens_per_record": round(float(msk_arr.sum(axis=1).mean()), 2),
             "labeled_targets": {TARGET_NAMES[k]: int(tmk_arr[:, k].sum()) for k in range(len(TARGET_NAMES)) if tmk_arr[:, k].sum() > 0},
             **meta,
         }
         self.source_stats.append(stat)
-        print(f"  [+{n:>7,} rows | avg_tok={stat['avg_tokens_per_record']:4.1f}] {SOURCE_NAMES[source_id]}")
+        print(f"  [+{n:>7,} rows | groups={stat['n_unique_groups']:>7,} | avg_tok={stat['avg_tokens_per_record']:4.1f}] {SOURCE_NAMES[source_id]}")
 
     def finalize(self) -> tuple[dict[str, np.ndarray], dict[str, Any]]:
         corpus = {
@@ -225,6 +246,7 @@ class CorpusBuilder:
             "domain_targets": np.concatenate(self.targets, axis=0),
             "target_mask": np.concatenate(self.tmasks, axis=0),
             "source_id": np.concatenate(self.sids, axis=0),
+            "group_id": np.concatenate(self.gids, axis=0).astype(np.int32),
         }
         total_rows = int(corpus["token_ids"].shape[0])
         total_tokens = int(corpus["mask"].sum())
@@ -234,6 +256,7 @@ class CorpusBuilder:
             "max_seq_len": MAX_SEQ_LEN,
             "n_sources": len(self.source_stats),
             "total_records": total_rows,
+            "n_unique_groups": int(len(np.unique(corpus["group_id"]))),
             "total_observed_tokens": total_tokens,
             "target_counts": {
                 TARGET_NAMES[k]: int(corpus["target_mask"][:, k].sum())
@@ -337,7 +360,7 @@ def _load_country_context(unicef_nut: pd.DataFrame, unicef_ecd: pd.DataFrame, jm
     return ctx
 
 
-def _build_childdevdata_records(gsed_vocab: dict[str, int]) -> list[tuple[list[tuple[int, float]], dict[int, float]]]:
+def _build_childdevdata_records(gsed_vocab: dict[str, int]) -> tuple[list[tuple[list[tuple[int, float]], dict[int, float]]], list[str]]:
     hz_path = REPO_ROOT / "data" / "external" / "harmonized_visits.csv.gz"
     df = pd.read_csv(hz_path)
     # Optionally pull up to 10 real milestone items per child visit from raw .rda files for GSED item tokens
@@ -370,10 +393,12 @@ def _build_childdevdata_records(gsed_vocab: dict[str, int]) -> list[tuple[list[t
         print(f"  [warn] optional raw GSED item attach skipped: {exc}")
 
     rows = []
-    for rec in df.to_dict("records"):
+    group_keys: list[str] = []
+    for idx, rec in enumerate(df.to_dict("records")):
         cc = str(rec.get("country", "UNK")).upper()
         age_d = _safe_float(rec.get("agedays"))
-        gs_items = item_lookup.get((str(rec.get("child_uid")), str(rec.get("cohort")), int(age_d) if age_d is not None else -1))
+        child_uid = str(rec.get("child_uid") or idx)
+        gs_items = item_lookup.get((child_uid, str(rec.get("cohort")), int(age_d) if age_d is not None else -1))
         daz_c = _safe_float(rec.get("daz_corrected"))
         tgts: dict[int, float] = {}
         if daz_c is not None:
@@ -399,7 +424,8 @@ def _build_childdevdata_records(gsed_vocab: dict[str, int]) -> list[tuple[list[t
             gsed_items=gs_items,
         )
         rows.append((pairs, tgts))
-    return rows
+        group_keys.append(f"s0:{child_uid}")
+    return rows, group_keys
 
 
 def _build_nhanes(client: httpx.Client) -> tuple[list[tuple[list[tuple[int, float]], dict[int, float]]], list[str]]:
@@ -1012,8 +1038,8 @@ def _build_jme_2025(client: httpx.Client) -> tuple[list[tuple[list[tuple[int, fl
     return rows, primary_df, _sha256(p)[:12]
 
 
-def _build_longitudinal_finetune(ctx: dict[str, dict[str, float]]) -> dict[str, np.ndarray]:
-    """Tokenize the 13,746 longitudinal transitions enriched with country UNICEF/IFRC context."""
+def _build_longitudinal_finetune(ctx: dict[str, dict[str, float]] | None = None) -> dict[str, np.ndarray]:
+    """Tokenize the longitudinal transitions using strictly protocol-free clinical tokens (no country-context shortcuts)."""
     lt = pd.read_csv(REPO_ROOT / "data" / "external" / "longitudinal_transitions.csv.gz")
     n = len(lt)
     tid_arr = np.zeros((n, MAX_SEQ_LEN), dtype=np.uint16)
@@ -1023,7 +1049,6 @@ def _build_longitudinal_finetune(ctx: dict[str, dict[str, float]]) -> dict[str, 
     mono_arr = np.zeros((n, len(MONO_FEATURE_NAMES)), dtype=np.float32)
 
     for i, rec in enumerate(lt.to_dict("records")):
-        cc = str(rec["country"]).upper()
         daz_c = _safe_float(rec.get("current_daz_corrected")) or 0.0
         min_d = _safe_float(rec.get("min_historical_daz"))
         min_d = daz_c if min_d is None else min_d
@@ -1088,10 +1113,11 @@ def main() -> None:
     gsed_vocab = load_gsed_item_vocab()
     cb = CorpusBuilder(gsed_vocab)
 
-    print("Building SMILE-FM-65M 13+ source real global corpus...")
-    cb.add_records(0, _build_childdevdata_records(gsed_vocab), {"license": "CC BY 4.0", "countries": "8 (CHL, CHN, COL, ECU, JAM, MDG, NLD, ZAF)", "doi": "10.5281/zenodo.4700229"})
+    print("Building SMILE-FM-65M 15-source real global corpus...")
+    cd_rows, cd_gkeys = _build_childdevdata_records(gsed_vocab)
+    cb.add_records(0, cd_rows, {"license": "CC BY 4.0", "countries": "8 (CHL, CHN, COL, ECU, JAM, MDG, NLD, ZAF)", "doi": "10.5281/zenodo.4700229"}, group_keys=cd_gkeys)
 
-    with httpx.Client(headers={"User-Agent": "SMILE-Research/2.0"}, follow_redirects=True, timeout=60.0) as client:
+    with httpx.Client(headers={"User-Agent": "SMILE-Research"}, follow_redirects=True, timeout=60.0) as client:
         nh_rows, nh_h = _build_nhanes(client)
         cb.add_records(1, nh_rows, {"license": "US Public Domain", "countries": "USA (5 cycles 2011–2023)", "url": "https://wwwn.cdc.gov/nchs/nhanes/", "sha256_prefix": nh_h})
 
@@ -1139,16 +1165,18 @@ def main() -> None:
     np.savez_compressed(corpus_path, **corpus)
     summary["corpus_npz_bytes"] = int(corpus_path.stat().st_size)
 
-    ctx = _load_country_context(un_df, ue_df, jme_df, ifrc_df)
-    ft = _build_longitudinal_finetune(ctx)
+    ft = _build_longitudinal_finetune()
     ft_path = OUT_DIR / "smile_longitudinal_finetune.npz"
     np.savez_compressed(ft_path, **ft)
     summary["finetune_npz_bytes"] = int(ft_path.stat().st_size)
     summary["finetune_transitions"] = int(ft["y_at_risk"].shape[0])
+    summary["finetune_max_seq_len"] = int(ft["mask"].sum(axis=1).max())
+    summary["finetune_country_context_stripped"] = True
 
     SUMMARY_PATH.parent.mkdir(parents=True, exist_ok=True)
     SUMMARY_PATH.write_text(json.dumps(summary, indent=2), encoding="utf-8")
-    print(f"\nDONE! Total records: {summary['total_records']:,} | Observed tokens: {summary['total_observed_tokens']:,}")
+    print(f"\nDONE! Total records: {summary['total_records']:,} | Unique groups: {summary['n_unique_groups']:,} | Observed tokens: {summary['total_observed_tokens']:,}")
+    print(f"Finetune transitions: {summary['finetune_transitions']:,} | Max seq len: {summary['finetune_max_seq_len']} (country context stripped)")
     print(f"Saved {corpus_path} ({summary['corpus_npz_bytes']:,} B) & {ft_path} ({summary['finetune_npz_bytes']:,} B)")
     print(f"Saved summary: {SUMMARY_PATH}")
 
