@@ -135,8 +135,16 @@ def test_foundation_l4_results_and_live_onnx_artifact():
     assert res["total_parameters"] == 65_012_060
     assert spec["total_parameters"] == 65_012_060
     assert spec["training_status"] == "trained_and_verified_nvidia_l4_gpu"
-    assert res["loco"]["macro_auroc"] == 0.7754
-    assert res["external_zero_shot_zaf_mdat"]["transformer_only_auroc"] == 0.7542
+    assert res["stage1_child_grouped"] is True
+    assert res["stage2_no_epi_tokens"] is True
+    assert res["stage2_country_balanced"] is True
+    assert res["stage2_internal_early_stop"] is True
+    assert res["group_cv"]["auroc"] == 0.789
+    assert res["group_cv"]["severe_auroc"] == 0.8454
+    assert res["loco"]["pooled_auroc"] == 0.7041
+    assert res["loco"]["macro_auroc"] == 0.7615
+    assert res["external_zero_shot_zaf_mdat"]["transformer_only_auroc"] == 0.8663
+    assert res["post_int8_eval"]["ece"] == 0.0334
 
     onnx_path = artifacts_dir / "smile_fm_65m_int8.onnx"
     if onnx_path.exists():

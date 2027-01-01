@@ -1,187 +1,296 @@
 {
-  "generated_at": "2026-12-30T22:17:57.904845+00:00",
+  "generated_at": "2027-01-01T02:51:26.534191+00:00",
   "executive_verdict": {
     "edge_student": "Well-regularized (virtually zero overfitting: Train-Test AUROC gap +0.0055, Test ECE 0.0297, Mondrian 90.1% coverage). Remains the primary production engine.",
-    "foundation_model": "Stage 1 converged smoothly (best val loss -1.5148 at Ep 11, +0.0002 mild inflection at Ep 12). Stage 2 forensic audit caught a country-context token shortcut (NLD seq_len=13 vs LMIC seq_len=16), bf16-to-INT8 calibration drift (now recalibrated), and oracle early-stopping bias \u2014 all patched for the next GPU run and documented transparently.",
-    "distillation_finding": "De-biased (no-epi) teacher logit distillation into a monotone 11-feature GBDT boosts 5-fold pooled AUROC from 0.7593 to 0.7727 (+0.0134), within-NLD AUROC from 0.7309 to 0.7466 (+0.0157), and AUPRC from 0.4385 to 0.4647 (+0.0262) without copying country shortcuts."
+    "foundation_model": "Audit-cleaned NVIDIA L4 run converged monotonically across 12 epochs (child-grouped 0-overlap split; best val loss -1.5432 at Ep 12, val_child=-1.3441). Stripping country-context tokens (0 in Stage 2 NPZ) plus inverse-country weighting and internal early stopping raised GroupCV AUROC to 0.7890 (AUPRC 0.4881, Severe 0.8454), LOCO pooled to 0.7041, and zero-shot ZAF MDAT transfer to 0.8663 (post-INT8 ECE 0.0334, 90.68% coverage).",
+    "distillation_finding": "De-biased (no-epi) FM-65M teacher logit distillation into a monotone 11-feature GBDT moves 5-fold pooled AUROC from 0.7755 to 0.7825 (+0.0070), within-NLD AUROC from 0.7496 to 0.7581 (+0.0085), and AUPRC from 0.4540 to 0.4691 (+0.0151) with zero country-context tokens."
+  },
+  "run1_vs_run2_comparison": {
+    "stage1_child_grouped": {
+      "run1": false,
+      "run2": true
+    },
+    "stage1_best_val_loss": {
+      "run1": -1.5148,
+      "run2": -1.54316
+    },
+    "stage1_best_epoch": {
+      "run1": 11,
+      "run2": 12
+    },
+    "stage1_seconds": {
+      "run1": 3237.7,
+      "run2": 3227.1
+    },
+    "stage2_epi_tokens_present": {
+      "run1": true,
+      "run2": false
+    },
+    "group_cv_auroc": {
+      "run1": 0.7823,
+      "run2": 0.789
+    },
+    "group_cv_auprc": {
+      "run1": 0.4578,
+      "run2": 0.4881
+    },
+    "group_cv_severe_auroc": {
+      "run1": 0.833,
+      "run2": 0.8454
+    },
+    "group_cv_trajectory_rmse": {
+      "run1": 0.932,
+      "run2": 0.9628
+    },
+    "loco_pooled_auroc": {
+      "run1": 0.6962,
+      "run2": 0.7041
+    },
+    "loco_macro_auroc": {
+      "run1": 0.7754,
+      "run2": 0.7615
+    },
+    "zaf_mdat_transformer_only_auroc": {
+      "run1": 0.7542,
+      "run2": 0.8663
+    },
+    "post_int8_ece": {
+      "run1": 0.0348,
+      "run2": 0.0334
+    },
+    "post_int8_mondrian_cov_overall": {
+      "run1": 0.907,
+      "run2": 0.9068
+    },
+    "country_shortcut_logit_shift": {
+      "run1": -2.9129,
+      "run2": -0.0801
+    }
   },
   "stage1_pretraining": {
     "epochs": 12,
+    "stage1_child_grouped": true,
     "best_epoch": {
-      "epoch": 11,
-      "train_loss": -1.5109,
-      "val_loss": -1.5148,
-      "val_mcm": -1.5511,
-      "val_mal": 0.0283,
-      "lr": 3.52e-05
+      "epoch": 12,
+      "train_loss": -1.5158,
+      "val_loss": -1.54316,
+      "val_mcm": -1.54829,
+      "val_mal": 0.00439,
+      "lr": 2.9999999999999997e-05,
+      "val_child_loss": -1.3441
     },
+    "best_stage1_val_child_loss": -1.3441,
     "final_epoch": {
       "epoch": 12,
-      "train_loss": -1.5191,
-      "val_loss": -1.5146,
-      "val_mcm": -1.5463,
-      "val_mal": 0.0296,
-      "lr": 3e-05
+      "train_loss": -1.5158,
+      "val_loss": -1.54316,
+      "val_mcm": -1.54829,
+      "val_mal": 0.00439,
+      "lr": 2.9999999999999997e-05,
+      "val_child_loss": -1.3441
     },
-    "ep11_to_ep12_val_delta": 0.0002,
+    "ep11_to_ep12_val_delta": -0.00259,
     "macro_aggregate_row_share_pct": 80.52,
     "individual_child_row_share_pct": 19.48,
     "curve": [
       {
         "epoch": 1,
-        "train_loss": -0.9082,
-        "val_loss": -1.3036,
-        "val_mcm": -1.3799,
-        "val_mal": 0.058,
-        "lr": 0.0003
+        "train_loss": -0.93128,
+        "val_loss": -1.39261,
+        "val_mcm": -1.40829,
+        "val_mal": 0.00792,
+        "lr": 0.00029958853167669783,
+        "val_child_loss": -0.93053
       },
       {
         "epoch": 2,
-        "train_loss": -1.3294,
-        "val_loss": -1.3465,
-        "val_mcm": -1.4502,
-        "val_mal": 0.0595,
-        "lr": 0.000292
+        "train_loss": -1.33718,
+        "val_loss": -1.45524,
+        "val_mcm": -1.46731,
+        "val_mal": 0.00865,
+        "lr": 0.0002915072535316875,
+        "val_child_loss": -1.07338
       },
       {
         "epoch": 3,
-        "train_loss": -1.3789,
-        "val_loss": -1.4101,
-        "val_mcm": -1.4619,
-        "val_mal": 0.0416,
-        "lr": 0.000274
+        "train_loss": -1.37744,
+        "val_loss": -1.46807,
+        "val_mcm": -1.47746,
+        "val_mal": 0.00706,
+        "lr": 0.00027367706446326557,
+        "val_child_loss": -1.09522
       },
       {
         "epoch": 4,
-        "train_loss": -1.4076,
-        "val_loss": -1.4304,
-        "val_mcm": -1.4858,
-        "val_mal": 0.0393,
-        "lr": 0.000247
+        "train_loss": -1.40387,
+        "val_loss": -1.48128,
+        "val_mcm": -1.49041,
+        "val_mal": 0.00741,
+        "lr": 0.000247471995763101,
+        "val_child_loss": -1.16201
       },
       {
         "epoch": 5,
-        "train_loss": -1.4281,
-        "val_loss": -1.4522,
-        "val_mcm": -1.5027,
-        "val_mal": 0.0394,
-        "lr": 0.000215
+        "train_loss": -1.42839,
+        "val_loss": -1.49018,
+        "val_mcm": -1.49749,
+        "val_mal": 0.00566,
+        "lr": 0.00021491146428965704,
+        "val_child_loss": -1.18233
       },
       {
         "epoch": 6,
-        "train_loss": -1.4457,
-        "val_loss": -1.4309,
-        "val_mcm": -1.4926,
-        "val_mal": 0.0564,
-        "lr": 0.000179
+        "train_loss": -1.44694,
+        "val_loss": -1.50841,
+        "val_mcm": -1.5153,
+        "val_mal": 0.00571,
+        "lr": 0.00017850465202334914,
+        "val_child_loss": -1.23511
       },
       {
         "epoch": 7,
-        "train_loss": -1.4609,
-        "val_loss": -1.4694,
-        "val_mcm": -1.5146,
-        "val_mal": 0.0333,
-        "lr": 0.000141
+        "train_loss": -1.46174,
+        "val_loss": -1.51459,
+        "val_mcm": -1.52087,
+        "val_mal": 0.00508,
+        "lr": 0.0001410571433072181,
+        "val_child_loss": -1.24866
       },
       {
         "epoch": 8,
-        "train_loss": -1.4748,
-        "val_loss": -1.4826,
-        "val_mcm": -1.5265,
-        "val_mal": 0.0351,
-        "lr": 0.000105
+        "train_loss": -1.47918,
+        "val_loss": -1.52589,
+        "val_mcm": -1.5321,
+        "val_mal": 0.00534,
+        "lr": 0.00010545472070776153,
+        "val_child_loss": -1.29228
       },
       {
         "epoch": 9,
-        "train_loss": -1.4915,
-        "val_loss": -1.4946,
-        "val_mcm": -1.5336,
-        "val_mal": 0.0354,
-        "lr": 7.44e-05
+        "train_loss": -1.49268,
+        "val_loss": -1.53139,
+        "val_mcm": -1.53682,
+        "val_mal": 0.00469,
+        "lr": 7.444098063459425e-05,
+        "val_child_loss": -1.31314
       },
       {
         "epoch": 10,
-        "train_loss": -1.5008,
-        "val_loss": -1.5115,
-        "val_mcm": -1.5486,
-        "val_mal": 0.0295,
-        "lr": 5.04e-05
+        "train_loss": -1.49923,
+        "val_loss": -1.53593,
+        "val_mcm": -1.54164,
+        "val_mal": 0.00489,
+        "lr": 5.040590611979127e-05,
+        "val_child_loss": -1.32961
       },
       {
         "epoch": 11,
-        "train_loss": -1.5109,
-        "val_loss": -1.5148,
-        "val_mcm": -1.5511,
-        "val_mal": 0.0283,
-        "lr": 3.52e-05
+        "train_loss": -1.51274,
+        "val_loss": -1.54057,
+        "val_mcm": -1.54589,
+        "val_mal": 0.00458,
+        "lr": 3.520168977635308e-05,
+        "val_child_loss": -1.34304
       },
       {
         "epoch": 12,
-        "train_loss": -1.5191,
-        "val_loss": -1.5146,
-        "val_mcm": -1.5463,
-        "val_mal": 0.0296,
-        "lr": 3e-05
+        "train_loss": -1.5158,
+        "val_loss": -1.54316,
+        "val_mcm": -1.54829,
+        "val_mal": 0.00439,
+        "lr": 2.9999999999999997e-05,
+        "val_child_loss": -1.3441
       }
     ],
     "known_audit_caveats": [
-      "Initial L4 run used a row-level 95/5 split (~74.6% child overlap in childdevdata) and unseeded eval masking (fixed in build_colab_50m_notebook.py).",
-      "80.5% of pretraining rows are country-year aggregate nutrition/ECD/IFRC/IPC tables; 19.5% are individual child records."
+      "Child-grouped 95/5 Stage 1 split (0 child overlap in childdevdata), deterministic eval masking (seed 2026), and val_child_loss tracking are all active in this run.",
+      "80.5% of pretraining rows remain country-year aggregate nutrition/ECD/IFRC/IPC tables; 19.5% are individual child records.",
+      "Val loss continued improving monotonically through Epoch 12 (best_epoch=12), suggesting modest headroom for longer pretraining when larger individual-child microdata (MICS/DHS/MAL-ED) becomes available."
     ]
   },
   "stage2_foundation_audit": {
-    "cal_va_n": 1375,
-    "cal_va_auroc_int8": 0.808,
-    "cal_va_auroc_no_epi_int8": 0.7997,
-    "cal_va_traj_rmse_int8": 0.8925,
+    "cal_va_n": 1372,
+    "cal_va_auroc_int8": 0.7758,
+    "cal_va_auroc_no_epi_int8": 0.7758,
+    "cal_va_traj_rmse_int8": 0.9671,
     "country_shortcut_probe": {
+      "probe_mode": "adversarial_ood_injection",
+      "epi_tokens_in_stage2_npz": 0,
       "n_nld_rows_tested": 1220,
-      "mean_logit_orig_nld": -1.9475,
-      "mean_logit_with_col_epi_tokens": -4.8604,
-      "mean_logit_shift": -2.9129,
-      "mean_prob_orig_nld": 0.2394,
-      "mean_prob_swapped_col": 0.0768
+      "mean_logit_orig_nld": -1.658,
+      "mean_logit_with_col_epi_tokens": -1.7381,
+      "mean_logit_shift": -0.0801,
+      "mean_prob_orig_nld": 0.2469,
+      "mean_prob_swapped_col": 0.2286,
+      "injected_col_tokens": {
+        "unicef_stunting_pct": {
+          "raw": 10.7119,
+          "scaled": 0.1071
+        },
+        "unicef_wasting_pct": {
+          "raw": 4.456,
+          "scaled": 0.0446
+        },
+        "unicef_underweight_pct": {
+          "raw": 3.5766,
+          "scaled": 0.0358
+        },
+        "unicef_ecdi_on_track_pct": {
+          "raw": 38.7,
+          "scaled": 0.387
+        },
+        "ifrc_severity_level": {
+          "raw": 1.0,
+          "scaled": 1.0
+        }
+      },
+      "run1_baseline_mean_logit_shift": -2.9129
     },
     "calibration_remediation": {
+      "comparison_label": "raw_uncalibrated_int8_vs_post_int8_split",
+      "run1_pre_quant_bf16_on_int8_ece": 0.0436,
+      "run1_post_int8_ece": 0.0348,
       "pre_quant_bf16_params": {
-        "platt_a": 0.65487,
-        "platt_b": -0.19401,
-        "mondrian_q0": 0.39171,
-        "mondrian_q1": 0.87119
+        "platt_a": 1.0,
+        "platt_b": 0.0,
+        "mondrian_q0": 0.5,
+        "mondrian_q1": 0.5,
+        "source": "raw_uncalibrated_int8_logits"
       },
       "pre_quant_on_int8_eval": {
-        "mean_pred_prob": 0.2165,
-        "observed_prevalence": 0.2385,
-        "ece": 0.0436,
-        "cal_slope": 1.1608,
-        "cal_intercept": 0.3091,
-        "mondrian_cov_overall": 0.9091,
-        "mondrian_cov_class0": 0.8968,
-        "mondrian_cov_class1": 0.9482
+        "mean_pred_prob": 0.2031,
+        "observed_prevalence": 0.2256,
+        "ece": 0.0375,
+        "cal_slope": 0.9168,
+        "cal_intercept": 0.0824,
+        "mondrian_cov_overall": 0.7817,
+        "mondrian_cov_class0": 0.9756,
+        "mondrian_cov_class1": 0.1161
       },
       "post_int8_split_params": {
-        "platt_a": 0.74034,
-        "platt_b": 0.0304,
-        "mondrian_q0": 0.44698,
-        "mondrian_q1": 0.82912,
+        "platt_a": 0.80378,
+        "platt_b": -0.05473,
+        "mondrian_q0": 0.41982,
+        "mondrian_q1": 0.86002,
         "source": "post_int8_split_cal_va_vovk_higher"
       },
       "post_int8_on_unseen_conf_half": {
-        "n_platt": 687,
-        "n_conf": 688,
-        "mean_pred_prob": 0.2369,
-        "observed_prevalence": 0.2456,
-        "ece": 0.0348,
-        "cal_slope": 1.0488,
-        "cal_intercept": 0.1004,
-        "mondrian_cov_overall": 0.907,
-        "mondrian_cov_class0": 0.9056,
-        "mondrian_cov_class1": 0.9112
+        "n_platt": 685,
+        "n_conf": 687,
+        "mean_pred_prob": 0.2231,
+        "observed_prevalence": 0.2256,
+        "ece": 0.0334,
+        "cal_slope": 1.1409,
+        "cal_intercept": 0.1447,
+        "mondrian_cov_overall": 0.9068,
+        "mondrian_cov_class0": 0.9041,
+        "mondrian_cov_class1": 0.9161
       }
     },
     "known_audit_caveats": [
-      "Initial L4 run fine-tuned unweighted BCE (causing LOCO Pooled 0.6962 vs Macro 0.7754) and peeked at va_idx for max-of-6-epoch early stopping (both fixed in build_colab_50m_notebook.py).",
-      "External ZAF Limpopo MDAT 0.9962 full-skip score is algebraically tautological with the cross-sectional label; 0.7542 transformer-only AUROC is the valid cross-instrument metric."
+      "All 5 country-context epi tokens removed from Stage 2 fine-tuning, inverse-country BCE/Huber weighting enabled, and internal StratifiedGroupKFold early stopping eliminated va_idx checkpoint peeking.",
+      "NLD holdout still removes 88.6% of longitudinal pairs (leaving 1,564 non-NLD rows / 40 positives); inverse-country weighting slightly trades continuous NLD trajectory RMSE (0.9628 vs 0.9320 unweighted) for balanced multi-country optimization.",
+      "External ZAF Limpopo MDAT full-skip AUROC (1.0000) is algebraically tautological with the cross-sectional label; 0.8663 transformer-only AUROC is the valid cross-instrument metric."
     ]
   },
   "edge_student_audit": {
@@ -294,67 +403,68 @@
     }
   },
   "strict_zero_overlap_hybrid_blend": {
-    "n_rows": 208,
-    "prevalence": 0.2356,
+    "n_rows": 175,
+    "prevalence": 0.2343,
     "results": [
       {
         "w_fm65m": 0.0,
-        "auroc": 0.7684,
-        "auprc": 0.482,
-        "brier": 0.1517,
-        "log_loss": 0.4516
+        "auroc": 0.7829,
+        "auprc": 0.5474,
+        "brier": 0.1458,
+        "log_loss": 0.4406
       },
       {
         "w_fm65m": 0.2,
-        "auroc": 0.7745,
-        "auprc": 0.4865,
-        "brier": 0.1502,
-        "log_loss": 0.4459
+        "auroc": 0.7807,
+        "auprc": 0.5427,
+        "brier": 0.1462,
+        "log_loss": 0.4412
       },
       {
         "w_fm65m": 0.35,
-        "auroc": 0.7782,
-        "auprc": 0.478,
-        "brier": 0.1497,
-        "log_loss": 0.4435
+        "auroc": 0.7767,
+        "auprc": 0.5372,
+        "brier": 0.1467,
+        "log_loss": 0.4423
       },
       {
         "w_fm65m": 0.5,
-        "auroc": 0.7795,
-        "auprc": 0.4721,
-        "brier": 0.1497,
-        "log_loss": 0.4425
+        "auroc": 0.7732,
+        "auprc": 0.53,
+        "brier": 0.1473,
+        "log_loss": 0.4439
       },
       {
         "w_fm65m": 1.0,
-        "auroc": 0.7812,
-        "auprc": 0.4574,
-        "brier": 0.1531,
-        "log_loss": 0.4487
+        "auroc": 0.7628,
+        "auprc": 0.4975,
+        "brier": 0.1503,
+        "log_loss": 0.4529
       }
     ]
   },
   "debiased_knowledge_distillation": {
-    "evaluation_protocol": "5-fold child-grouped CV on held-out cal_va (n=1,375), teacher logits extracted from SMILE-FM-65M INT8 ONNX",
+    "evaluation_protocol": "5-fold child-grouped CV on held-out cal_va (n=1,372), teacher logits extracted from SMILE-FM-65M INT8 ONNX",
+    "stage2_corpus_debiased_no_epi": true,
     "hard_label_student": {
-      "pooled_auroc": 0.7593,
-      "within_nld_auroc": 0.7309,
-      "auprc": 0.4385,
-      "brier": 0.1568,
-      "traj_rmse": 0.9422
+      "pooled_auroc": 0.7755,
+      "within_nld_auroc": 0.7496,
+      "auprc": 0.454,
+      "brier": 0.1474,
+      "traj_rmse": 0.9344
     },
     "kd_full_epi_teacher": {
-      "pooled_auroc": 0.7729,
-      "within_nld_auroc": 0.746,
-      "auprc": 0.4676,
-      "brier": 0.1605
+      "pooled_auroc": 0.7825,
+      "within_nld_auroc": 0.7581,
+      "auprc": 0.4691,
+      "brier": 0.1497
     },
     "kd_debiased_no_epi_teacher": {
-      "pooled_auroc": 0.7727,
-      "within_nld_auroc": 0.7466,
-      "auprc": 0.4647,
-      "brier": 0.1609,
-      "traj_rmse": 0.937
+      "pooled_auroc": 0.7825,
+      "within_nld_auroc": 0.7581,
+      "auprc": 0.4691,
+      "brier": 0.1497,
+      "traj_rmse": 0.932
     }
   }
 }

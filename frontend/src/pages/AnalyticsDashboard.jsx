@@ -362,8 +362,16 @@ export default function AnalyticsDashboard({ offlineMode }) {
                   <div className="font-semibold text-sage-800">Edge Student Verdict</div>
                   <p className="text-espresso-700 mt-1 leading-relaxed">{diag.executive_verdict?.edge_student}</p>
                 </div>
-                <div className="rounded-xl bg-ochre-50/70 border border-ochre-200 p-3.5">
-                  <div className="font-semibold text-ochre-800">Foundation Model Caveats</div>
+                <div className={`rounded-xl border p-3.5 ${
+                  diag.stage1_pretraining?.stage1_child_grouped && diag.stage2_foundation_audit?.country_shortcut_probe?.epi_tokens_in_stage2_npz === 0
+                    ? 'bg-ivory-100 border-walnut-200'
+                    : 'bg-ochre-50/70 border-ochre-200'
+                }`}>
+                  <div className={`font-semibold ${
+                    diag.stage1_pretraining?.stage1_child_grouped && diag.stage2_foundation_audit?.country_shortcut_probe?.epi_tokens_in_stage2_npz === 0
+                      ? 'text-espresso-900'
+                      : 'text-ochre-800'
+                  }`}>Foundation Model Audit</div>
                   <p className="text-espresso-800 mt-1 leading-relaxed">{diag.executive_verdict?.foundation_model}</p>
                 </div>
                 <div className="rounded-xl bg-cocoa-50/70 border border-cocoa-200 p-3.5">
@@ -376,7 +384,8 @@ export default function AnalyticsDashboard({ offlineMode }) {
                 {diag.stage1_pretraining?.curve?.length > 0 && (
                   <div className="rounded-xl border border-walnut-200 bg-ivory-100 p-4 space-y-2">
                     <div className="text-xs font-semibold text-espresso-900">
-                      Stage 1 Pretraining Curve (Best Ep {diag.stage1_pretraining.best_epoch?.epoch} · Ep 11→12 Δ={diag.stage1_pretraining.ep11_to_ep12_val_delta >= 0 ? '+' : ''}{diag.stage1_pretraining.ep11_to_ep12_val_delta})
+                      Stage 1 Pretraining Curve (Best Ep {diag.stage1_pretraining.best_epoch?.epoch} · Val {diag.stage1_pretraining.best_epoch?.val_loss?.toFixed(4)}
+                      {diag.stage1_pretraining.stage1_child_grouped ? ' · Child-Grouped · 0 Overlap' : ''})
                     </div>
                     <div className="h-52">
                       <ResponsiveContainer width="100%" height="100%">
@@ -388,6 +397,9 @@ export default function AnalyticsDashboard({ offlineMode }) {
                           <Legend />
                           <Line type="monotone" dataKey="train_loss" name="Train Loss" stroke="#4A3322" strokeWidth={2} dot={{ r: 2.5 }} />
                           <Line type="monotone" dataKey="val_loss" name="Val Loss" stroke="#2B5E49" strokeWidth={2} dot={{ r: 2.5 }} />
+                          {diag.stage1_pretraining.curve.some((r) => r.val_child_loss !== undefined) && (
+                            <Line type="monotone" dataKey="val_child_loss" name="Val Child Loss" stroke="#A86B19" strokeWidth={1.8} strokeDasharray="4 3" dot={{ r: 2 }} />
+                          )}
                         </LineChart>
                       </ResponsiveContainer>
                     </div>
@@ -406,7 +418,11 @@ export default function AnalyticsDashboard({ offlineMode }) {
                       <thead className="text-espresso-500 uppercase border-b border-walnut-200">
                         <tr>
                           <th className="py-1.5 text-start">Metric (INT8 Eval)</th>
-                          <th className="text-end">Pre-Quant bf16 Cal</th>
+                          <th className="text-end">
+                            {diag.stage2_foundation_audit.calibration_remediation.comparison_label === 'raw_uncalibrated_int8_vs_post_int8_split'
+                              ? 'Raw INT8 (Uncal.)'
+                              : 'Pre-Quant bf16 Cal'}
+                          </th>
                           <th className="text-end">Post-INT8 Split Cal</th>
                         </tr>
                       </thead>
@@ -429,13 +445,29 @@ export default function AnalyticsDashboard({ offlineMode }) {
                       </tbody>
                     </table>
                   )}
-                  {diag.stage2_foundation_audit?.country_shortcut_probe && (
-                    <div className="rounded-lg bg-terracotta-50 border border-terracotta-200 p-2.5 text-[11px] text-terracotta-800">
-                      <strong>Causal epi-token swap (NLD → COL, n={diag.stage2_foundation_audit.country_shortcut_probe.n_nld_rows_tested}):</strong>{' '}
-                      mean logit shift <strong>{diag.stage2_foundation_audit.country_shortcut_probe.mean_logit_shift}</strong> ({(diag.stage2_foundation_audit.country_shortcut_probe.mean_prob_orig_nld * 100).toFixed(1)}% → {(diag.stage2_foundation_audit.country_shortcut_probe.mean_prob_swapped_col * 100).toFixed(1)}%).
-                      Country context tokens are now dropped from Stage 2 fine-tuning &amp; live teacher calls.
-                    </div>
-                  )}
+                  {diag.stage2_foundation_audit?.country_shortcut_probe && (() => {
+                    const p = diag.stage2_foundation_audit.country_shortcut_probe;
+                    const remediated = p.epi_tokens_in_stage2_npz === 0 && Math.abs(p.mean_logit_shift || 0) < 0.5;
+                    return (
+                      <div className={`rounded-lg border p-2.5 text-[11px] ${
+                        remediated
+                          ? 'bg-sage-50 border-sage-200 text-sage-800'
+                          : 'bg-terracotta-50 border-terracotta-200 text-terracotta-800'
+                      }`}>
+                        <strong>
+                          {remediated
+                            ? `0 country-context tokens in Stage 2 · Adversarial NLD → COL stress test (n=${p.n_nld_rows_tested}):`
+                            : `Causal epi-token swap (NLD → COL, n=${p.n_nld_rows_tested}):`}
+                        </strong>{' '}
+                        mean logit shift <strong>{p.mean_logit_shift}</strong>
+                        {p.run1_baseline_mean_logit_shift != null && (
+                          <> (vs prior run <strong>{p.run1_baseline_mean_logit_shift}</strong>)</>
+                        )}{' '}
+                        ({(p.mean_prob_orig_nld * 100).toFixed(1)}% → {(p.mean_prob_swapped_col * 100).toFixed(1)}%).
+                        Country context tokens are stripped from Stage 2 fine-tuning &amp; live teacher calls.
+                      </div>
+                    );
+                  })()}
                   {diag.edge_student_audit?.age_band_12_24m_threshold_analysis && (
                     <div className="text-[11px] text-espresso-700">
                       <strong>12–24m Threshold Note (AUROC {diag.edge_student_audit.age_band_12_24m_threshold_analysis.auroc}):</strong>{' '}
@@ -447,33 +479,37 @@ export default function AnalyticsDashboard({ offlineMode }) {
               </div>
 
               <div className="grid lg:grid-cols-2 gap-5 text-xs">
-                {diag.strict_zero_overlap_hybrid_blend?.results && (
-                  <div className="rounded-xl border border-walnut-200 bg-ivory-50 p-4 overflow-x-auto">
-                    <div className="font-semibold text-espresso-900 mb-2">
-                      Strict Zero-Overlap Hybrid Blend (n={diag.strict_zero_overlap_hybrid_blend.n_rows})
-                    </div>
-                    <table className="w-full text-[11px]">
-                      <thead className="text-espresso-500 uppercase border-b border-walnut-200">
-                        <tr>
-                          <th className="py-1.5 text-start">FM-65M Weight</th>
-                          <th className="text-end">AUROC</th>
-                          <th className="text-end">AUPRC</th>
-                          <th className="text-end">Brier</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-walnut-200/60">
-                        {diag.strict_zero_overlap_hybrid_blend.results.map((row) => (
-                          <tr key={row.w_fm65m} className={row.w_fm65m === 0.2 ? 'bg-sage-50 font-semibold text-sage-800' : ''}>
-                            <td className="py-1.5">{Math.round(row.w_fm65m * 100)}% FM / {Math.round((1 - row.w_fm65m) * 100)}% GBDT</td>
-                            <td className="text-end">{row.auroc}</td>
-                            <td className="text-end">{row.auprc}</td>
-                            <td className="text-end">{row.brier}</td>
+                {diag.strict_zero_overlap_hybrid_blend?.results && (() => {
+                  const rows = diag.strict_zero_overlap_hybrid_blend.results;
+                  const bestAuroc = Math.max(...rows.map((r) => r.auroc));
+                  return (
+                    <div className="rounded-xl border border-walnut-200 bg-ivory-50 p-4 overflow-x-auto">
+                      <div className="font-semibold text-espresso-900 mb-2">
+                        Strict Zero-Overlap Hybrid Blend (n={diag.strict_zero_overlap_hybrid_blend.n_rows})
+                      </div>
+                      <table className="w-full text-[11px]">
+                        <thead className="text-espresso-500 uppercase border-b border-walnut-200">
+                          <tr>
+                            <th className="py-1.5 text-start">FM-65M Weight</th>
+                            <th className="text-end">AUROC</th>
+                            <th className="text-end">AUPRC</th>
+                            <th className="text-end">Brier</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
+                        </thead>
+                        <tbody className="divide-y divide-walnut-200/60">
+                          {rows.map((row) => (
+                            <tr key={row.w_fm65m} className={row.auroc === bestAuroc ? 'bg-sage-50 font-semibold text-sage-800' : ''}>
+                              <td className="py-1.5">{Math.round(row.w_fm65m * 100)}% FM / {Math.round((1 - row.w_fm65m) * 100)}% GBDT</td>
+                              <td className="text-end">{row.auroc}</td>
+                              <td className="text-end">{row.auprc}</td>
+                              <td className="text-end">{row.brier}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  );
+                })()}
 
                 {diag.debiased_knowledge_distillation && (
                   <div className="rounded-xl border border-walnut-200 bg-ivory-50 p-4 overflow-x-auto">
@@ -496,14 +532,20 @@ export default function AnalyticsDashboard({ offlineMode }) {
                           <td className="text-end">{diag.debiased_knowledge_distillation.hard_label_student?.within_nld_auroc}</td>
                           <td className="text-end">{diag.debiased_knowledge_distillation.hard_label_student?.brier}</td>
                         </tr>
-                        <tr>
-                          <td className="py-1.5">KD (Full-Epi Teacher)</td>
-                          <td className="text-end">{diag.debiased_knowledge_distillation.kd_full_epi_teacher?.pooled_auroc}</td>
-                          <td className="text-end">{diag.debiased_knowledge_distillation.kd_full_epi_teacher?.within_nld_auroc}</td>
-                          <td className="text-end">{diag.debiased_knowledge_distillation.kd_full_epi_teacher?.brier}</td>
-                        </tr>
+                        {!diag.debiased_knowledge_distillation.stage2_corpus_debiased_no_epi && (
+                          <tr>
+                            <td className="py-1.5">KD (Full-Epi Teacher)</td>
+                            <td className="text-end">{diag.debiased_knowledge_distillation.kd_full_epi_teacher?.pooled_auroc}</td>
+                            <td className="text-end">{diag.debiased_knowledge_distillation.kd_full_epi_teacher?.within_nld_auroc}</td>
+                            <td className="text-end">{diag.debiased_knowledge_distillation.kd_full_epi_teacher?.brier}</td>
+                          </tr>
+                        )}
                         <tr className="bg-sage-50 font-semibold text-sage-800">
-                          <td className="py-1.5">KD (De-Biased No-Epi)</td>
+                          <td className="py-1.5">
+                            {diag.debiased_knowledge_distillation.stage2_corpus_debiased_no_epi
+                              ? 'KD (Cleaned De-Biased FM-65M)'
+                              : 'KD (De-Biased No-Epi)'}
+                          </td>
                           <td className="text-end">{diag.debiased_knowledge_distillation.kd_debiased_no_epi_teacher?.pooled_auroc}</td>
                           <td className="text-end">{diag.debiased_knowledge_distillation.kd_debiased_no_epi_teacher?.within_nld_auroc}</td>
                           <td className="text-end">{diag.debiased_knowledge_distillation.kd_debiased_no_epi_teacher?.brier}</td>

@@ -4,66 +4,185 @@
   "trainable_parameters": 65012060,
   "gpu": "NVIDIA L4",
   "stage1_epochs": 12,
-  "stage1_seconds": 3237.7,
+  "stage1_seconds": 3227.1,
+  "stage1_child_grouped": true,
+  "best_stage1_epoch": 12,
+  "best_stage1_val_loss": -1.54316,
+  "stage1_history": {
+    "epoch": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+    ],
+    "train_loss": [
+      -0.93128,
+      -1.33718,
+      -1.37744,
+      -1.40387,
+      -1.42839,
+      -1.44694,
+      -1.46174,
+      -1.47918,
+      -1.49268,
+      -1.49923,
+      -1.51274,
+      -1.5158
+    ],
+    "val_loss": [
+      -1.39261,
+      -1.45524,
+      -1.46807,
+      -1.48128,
+      -1.49018,
+      -1.50841,
+      -1.51459,
+      -1.52589,
+      -1.53139,
+      -1.53593,
+      -1.54057,
+      -1.54316
+    ],
+    "val_child_loss": [
+      -0.93053,
+      -1.07338,
+      -1.09522,
+      -1.16201,
+      -1.18233,
+      -1.23511,
+      -1.24866,
+      -1.29228,
+      -1.31314,
+      -1.32961,
+      -1.34304,
+      -1.3441
+    ],
+    "val_mcm": [
+      -1.40829,
+      -1.46731,
+      -1.47746,
+      -1.49041,
+      -1.49749,
+      -1.5153,
+      -1.52087,
+      -1.5321,
+      -1.53682,
+      -1.54164,
+      -1.54589,
+      -1.54829
+    ],
+    "val_mal": [
+      0.00792,
+      0.00865,
+      0.00706,
+      0.00741,
+      0.00566,
+      0.00571,
+      0.00508,
+      0.00534,
+      0.00469,
+      0.00489,
+      0.00458,
+      0.00439
+    ],
+    "lr": [
+      0.00029958853167669783,
+      0.0002915072535316875,
+      0.00027367706446326557,
+      0.000247471995763101,
+      0.00021491146428965704,
+      0.00017850465202334914,
+      0.0001410571433072181,
+      0.00010545472070776153,
+      7.444098063459425e-05,
+      5.040590611979127e-05,
+      3.520168977635308e-05,
+      2.9999999999999997e-05
+    ]
+  },
+  "stage2_no_epi_tokens": true,
+  "stage2_country_balanced": true,
+  "stage2_internal_early_stop": true,
   "corpus_records": 363399,
+  "corpus_unique_groups": 345765,
   "observed_tokens": 3650047,
   "group_cv": {
-    "auroc": 0.7823,
-    "auprc": 0.4578,
-    "severe_auroc": 0.833,
-    "trajectory_rmse": 0.932,
-    "trajectory_mae": 0.7489
+    "auroc": 0.789,
+    "auprc": 0.4881,
+    "severe_auroc": 0.8454,
+    "trajectory_rmse": 0.9628,
+    "trajectory_mae": 0.7765
   },
   "loco": {
-    "pooled_auroc": 0.6962,
-    "macro_auroc": 0.7754,
+    "pooled_auroc": 0.7041,
+    "macro_auroc": 0.7615,
     "per_country": {
       "COL": {
         "n": 591,
         "y_at_risk_pos": 12,
         "y_severe_pos": 2,
-        "auroc": 0.8925,
-        "severe_auroc": 0.961,
-        "rmse": 1.1394
+        "auroc": 0.8574,
+        "severe_auroc": 0.9949,
+        "rmse": 1.3906
       },
       "JAM": {
         "n": 446,
         "y_at_risk_pos": 6,
         "y_severe_pos": 0,
-        "auroc": 0.9485,
+        "auroc": 0.9155,
         "severe_auroc": null,
-        "rmse": 0.852
+        "rmse": 0.9501
       },
       "NLD": {
         "n": 12182,
         "y_at_risk_pos": 3065,
         "y_severe_pos": 580,
-        "auroc": 0.6683,
-        "severe_auroc": 0.7525,
-        "rmse": 1.2897
+        "auroc": 0.6685,
+        "severe_auroc": 0.7948,
+        "rmse": 1.665
       },
       "ZAF": {
         "n": 527,
         "y_at_risk_pos": 22,
         "y_severe_pos": 2,
-        "auroc": 0.5922,
-        "severe_auroc": 0.8676,
-        "rmse": 1.0298
+        "auroc": 0.6045,
+        "severe_auroc": 0.8095,
+        "rmse": 1.1802
       }
     }
   },
   "external_zero_shot_zaf_mdat": {
     "n": 1095,
-    "transformer_only_auroc": 0.7542,
-    "full_with_mono_skip_auroc": 0.9962,
-    "note": "ZAF Limpopo MDAT dev_delay labels held out from Stage 1 pretraining. Full eval maps unscaled mdat_*_daz tokens into monotonic skip slots."
+    "transformer_only_auroc": 0.8663,
+    "full_with_mono_skip_auroc": 1.0,
+    "note": "ZAF Limpopo MDAT dev_delay labels held out from Stage 1 pretraining. Only transformer_only_auroc measures genuine cross-instrument transfer."
   },
   "calibration": {
-    "platt_a": 0.74034,
-    "platt_b": 0.0304,
-    "mondrian_q0": 0.44698,
-    "mondrian_q1": 0.82912,
+    "platt_a": 0.80378,
+    "platt_b": -0.05473,
+    "mondrian_q0": 0.41982,
+    "mondrian_q1": 0.86002,
     "source": "post_int8_split_cal_va_vovk_higher"
+  },
+  "post_int8_eval": {
+    "n_platt": 685,
+    "n_conf": 687,
+    "mean_pred_prob": 0.2231,
+    "observed_prevalence": 0.2256,
+    "ece": 0.0334,
+    "cal_slope": 1.1397,
+    "cal_intercept": 0.1435,
+    "mondrian_cov_overall": 0.9068,
+    "mondrian_cov_class0": 0.9041,
+    "mondrian_cov_class1": 0.9161
   },
   "export": {
     "fp16_pt_mb": 124.03,
@@ -86,11 +205,5 @@
         4
       ]
     ]
-  },
-  "calibration_bf16_pre_quant": {
-    "platt_a": 0.65487,
-    "platt_b": -0.19401,
-    "mondrian_q0": 0.39171,
-    "mondrian_q1": 0.87119
   }
 }

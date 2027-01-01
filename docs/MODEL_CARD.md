@@ -29,70 +29,90 @@ Every parameter receives finite gradients (verified via automated full backward 
 5. **`trajectory_head`:** Continuous `[next_daz_corrected, epi_risk_aux]` forecaster.
 
 ### A.3 Pretraining Convergence & Corpus (`foundation_l4_results.json`)
-- **Hardware & Runtime:** `NVIDIA L4` (`22.0 GB` VRAM, PyTorch `2.14.1+cu130`, `bf16` + Flash SDPA). Stage 1 ran **`12` epochs** in **`3,237.7 s` (~54 min)** across **`363,399` real records** / **`3,650,047` observed tokens** (`0` synthetic rows — see [`docs/DATASHEET.md`](DATASHEET.md)).
-- **Stage 1 Loss Progression:** Train total `-0.9082 → -1.5191`, Val total `-1.3036 → -1.5146` (**best `-1.5148` at Epoch 11**, mild `+0.0002` inflection at Epoch 12), Val MCM NLL `-1.3799 → -1.5463` (best `-1.5511`), Val malnutrition multi-label BCE **`0.0580 → 0.0296`** (best `0.0283`).
-- **Pretraining Audit Caveats:**
-  - `80.52%` of pretraining rows are country-year aggregate nutrition/ECD/IFRC/IPC tables; `19.48%` are individual child records.
-  - The initial L4 pretraining run used a row-level 95/5 split (~`74.6%` child overlap in `childdevdata`) and unseeded eval masking — both are fixed with child-grouped splitting and deterministic evaluation masking in `build_colab_50m_notebook.py` for subsequent GPU runs.
+- **Hardware & Runtime:** `NVIDIA L4` (`22.0 GB` VRAM, PyTorch `2.14.1+cu130`, `bf16` + Flash SDPA, vectorized tensor-slice batching). Stage 1 ran **`12` epochs** in **`3,227.1 s` (~54 min)** across **`363,399` real records** / **`345,765` unique `group_id`s** / **`3,650,047` observed tokens** (`0` synthetic rows — see [`docs/DATASHEET.md`](DATASHEET.md)).
+- **Audit-Cleaned Protocol:** Strict child-grouped 95/5 split via `GroupShuffleSplit` on `group_id` (`345,293` train / `18,106` val, `3,388` individual-child val rows, **`0` child overlap** in `childdevdata`), deterministic evaluation masking (`seed = 2026`), and separate `val_child_loss` (`source_id <= 9`) tracking.
+- **Stage 1 Loss Progression (Monotonic through Epoch 12):** Train total `-0.9313 → -1.5158`, Val total `-1.3926 → -1.5432` (**best `-1.5432` at Epoch 12**, Ep 11→12 `Δ = -0.0026`), Val individual-child loss **`-0.9305 → -1.3441`**, Val MCM NLL `-1.4083 → -1.5483`, Val malnutrition multi-label BCE **`0.0079 → 0.0044`**.
+- **Remaining Corpus Caveats:**
+  - `80.52%` of pretraining rows remain country-year aggregate nutrition/ECD/IFRC/IPC tables; `19.48%` are individual child records.
+  - Because `best_stage1_epoch == 12` (final epoch), modest headroom remains for longer pretraining once larger individual-child microdata (MICS/DHS/MAL-ED) is added.
 
 ### A.4 Measured Stage 2 Fine-Tuning vs Shipped 627 KB Edge Student (`13,746` Transitions)
 
-| Metric | `SMILE-FM-65M` (L4 GPU · `71.82 MB` INT8) | Shipped `627 KB` Edge Student (`Stacked Monotone ONNX`) | Winner / Notes |
-|---|---:|---:|---|
-| **4-Country Macro LOCO AUROC** | **`0.7754`** | `0.7640` | **+0.0114 FM-65M** (also beats CatBoost `0.7667`) |
-| **LOCO Pooled Zero-Shot AUROC** | `0.6962` | **`0.7635`** (`0.7740` recal.) | Edge stronger under extreme `NLD` holdout |
-| **5-Fold Child-Grouped CV AUROC** | `0.7823` (AUPRC `0.4578`) | **`0.8001`** (AUPRC `0.5083`) | Edge stronger in-distribution |
-| **Severe Delay (`next DAZ < −2`) CV/Test** | `0.8330` (CV) | **`0.8430`** (test) | Comparable discrimination |
-| **Trajectory RMSE / MAE** | **`0.9320` / `0.7489`** | `0.9344` / `0.7518` | **FM-65M leads continuous forecasting** |
+Stage 2 fine-tuned with **zero country-context epidemiological tokens** (`max_seq_len = 10`, only 11 clinical tokens), **inverse-country balanced BCE/Huber losses**, **internal `StratifiedGroupKFold` early stopping** (zero `va_idx` checkpoint peeking), and `3e-3` monotonic safety-skip learning rate:
 
-**Per-Country LOCO Breakdown (`SMILE-FM-65M` vs Edge Ensemble):**
+| Metric | `SMILE-FM-65M` (Cleaned L4 · `71.82 MB` INT8) | Shipped `627 KB` Edge Student (`Stacked Monotone ONNX`) | Winner / Notes |
+|---|---:|---:|---|
+| **5-Fold Child-Grouped CV AUROC** | `0.7890` (AUPRC `0.4881`) | **`0.8001`** (AUPRC `0.5083`) | Edge stronger in-distribution |
+| **Severe Delay (`next DAZ < −2`) CV / Test** | **`0.8454`** (CV) | `0.8430` (test) | **FM-65M leads Severe Delay** |
+| **4-Country Macro LOCO AUROC** | `0.7615` | **`0.7640`** | Virtual parity (CatBoost `0.7667`) |
+| **LOCO Pooled Zero-Shot AUROC** | `0.7041` | **`0.7635`** (`0.7740` recal.) | Edge stronger under extreme `NLD` holdout |
+| **Trajectory RMSE / MAE** | `0.9628` / `0.7765` | **`0.9344` / `0.7518`** | Inverse-country weights trade NLD RMSE |
+
+**Per-Country LOCO Breakdown (`SMILE-FM-65M` Cleaned vs Edge Ensemble):**
 
 | Held-out Country | n | Pos (`at_risk` / `severe`) | FM-65M AUROC | Edge Ensemble AUROC | FM-65M Severe AUROC | FM-65M RMSE |
 |---|---:|---:|---:|---:|---:|---:|
-| `COL` | 591 | 12 / 2 | **`0.8925`** | 0.8719 | `0.9610` | `1.1394` |
-| `JAM` | 446 | 6 / 0 | **`0.9485`** | 0.8689 | `n/a` *(0 pos)* | `0.8520` |
-| `ZAF` | 527 | 22 / 2 | **`0.5922`** | 0.5688 | `0.8676` | `1.0298` |
-| `NLD` | 12,182 | 3,065 / 580 | `0.6683` | **`0.7464`** | `0.7525` | `1.2897` |
+| `COL` | 591 | 12 / 2 | `0.8574` | **`0.8719`** | **`0.9949`** | `1.3906` |
+| `JAM` | 446 | 6 / 0 | **`0.9155`** | `0.8689` | `n/a` *(0 pos)* | `0.9501` |
+| `ZAF` | 527 | 22 / 2 | **`0.6045`** | `0.5688` | `0.8095` | `1.1802` |
+| `NLD` | 12,182 | 3,065 / 580 | `0.6685` | **`0.7464`** | `0.7948` | `1.6650` |
 
-> **Why `NLD` holdout trails while LMIC cohorts lead (plus Stage 2 audit caveat):** Holding out `NLD` removes **88.6%** of all longitudinal fine-tuning pairs, leaving only **`1,564` non-NLD transitions** (40 total positives across `COL`, `JAM`, and `ZAF`) to fine-tune a `65.0M`-parameter Transformer. Additionally, the initial L4 run used unweighted BCE (contributing to pooled `0.6962` vs macro `0.7754`) and peeked at `va_idx` for max-of-6-epoch checkpoint selection; both are remediated via inverse-country loss weighting and an internal 90/10 child-grouped early-stopping split in `build_colab_50m_notebook.py`.
+**Before vs After Audit Remediation (Initial L4 Run → Cleaned L4 Run):**
+
+| Metric | Initial L4 Run | Cleaned L4 Run | Change / Impact |
+|---|---:|---:|---|
+| Stage 1 Split | Row-level (~74.6% child overlap) | **Child-grouped (`0` overlap)** | Leak-free validation |
+| Stage 1 Best Val Loss | `-1.5148` (Ep 11) | **`-1.5432` (Ep 12)** | Monotonic descent (`val_child -1.3441`) |
+| Stage 2 Epi Tokens Present | `Yes` (`seq_len 13 vs 16`) | **`0` (`max_seq_len = 10`)** | Country shortcut eliminated |
+| 5-Fold GroupCV AUROC / AUPRC | `0.7823` / `0.4578` | **`0.7890` / `0.4881`** | `+0.0067` / `+0.0303` |
+| Severe Delay CV AUROC | `0.8330` | **`0.8454`** | `+0.0124` (now beats Edge `0.8430`) |
+| LOCO Pooled / Macro AUROC | `0.6962` / `0.7754` | **`0.7041` / `0.7615`** | `+0.0079` pooled; zero `va_idx` peeking |
+| **Zero-Shot ZAF MDAT (Transformer-only)** | `0.7542` | **`0.8663`** | **`+0.1121` genuine cross-instrument gain** |
+| Post-INT8 ECE / Mondrian Cov. | `0.0348` / `90.70%` | **`0.0334` / `90.68%`** | Direct split cal on INT8 logits |
+| `NLD → COL` Logit Shift | `-2.9129` | **`-0.0801`** | **97.3% sensitivity reduction** |
+
+> **Why `NLD` holdout trails while `JAM` & `ZAF` improve:** Holding out `NLD` removes **88.6%** of all longitudinal fine-tuning pairs, leaving only **`1,564` non-NLD transitions** (40 total positives across `COL`, `JAM`, and `ZAF`) to fine-tune a `65.0M`-parameter Transformer. Inverse-country weighting improved pooled LOCO (`0.6962 → 0.7041`), `ZAF` (`0.5922 → 0.6045`), and `NLD` severe delay (`0.7525 → 0.7948`), while trading off unweighted continuous `NLD` trajectory RMSE (`0.9320 → 0.9628` CV; `1.2897 → 1.6650` `NLD` holdout).
 
 ### A.5 Genuine Zero-Shot External Check — South Africa Limpopo `MDAT DAZ` (`n = 1,095`)
 All `1,095` `dev_delay` labels from `zenodo_zaf_limpopo_chw_ecd` (`source_id == 6`) were masked out during Stage 1 pretraining.
-- **Transformer-only (`mono_feats = 0`, primary learned transfer metric):** AUROC = **`0.7542`** — genuinely measures cross-instrument representation transfer from WHO GSED + global malnutrition/anemia pretraining onto Malawian Developmental Assessment Tool (`MDAT`) scores without ever seeing Limpopo `dev_delay` labels.
-- **With domain-aligned monotonic skip:** AUROC = **`0.9962`** — reported for transparency only; **do NOT treat `0.9962` as a pure ML generalization metric**, because the 4 `mdat_*_daz` domain scores passed into the non-negative monotonic skip are algebraically tautological with the cross-sectional composite MDAT delay target.
+- **Transformer-only (`mono_feats = 0`, primary learned transfer metric):** AUROC = **`0.8663`** (up **`+0.1121`** from `0.7542` in the initial run!) — genuinely measures cross-instrument representation transfer from WHO GSED + global malnutrition/anemia pretraining onto Malawian Developmental Assessment Tool (`MDAT`) scores without ever seeing Limpopo `dev_delay` labels.
+- **With domain-aligned monotonic skip:** AUROC = **`1.0000`** — reported for transparency only; **do NOT treat `1.0000` as a pure ML generalization metric**, because the 4 `mdat_*_daz` domain scores passed into the non-negative monotonic skip are algebraically tautological with the cross-sectional composite MDAT delay target.
 
-### A.6 Post-INT8 Calibration Remediation, Quantization & Runtime Loader
-An independent audit detected calibration drift when applying pre-quantization `bf16` Platt/Mondrian parameters to dynamic INT8 ONNX logits. We recalibrated directly on the INT8 ONNX outputs using a strict 50/50 child-grouped split of `cal_va` (`n_platt = 687`, `n_conf = 688`, finite-sample Vovk `method="higher"` conformal quantiles):
+### A.6 Post-INT8 Calibration, Quantization & Runtime Loader
+Calibration is computed directly on dynamic INT8 ONNX logits using a strict 50/50 `StratifiedGroupKFold` split of held-out `cal_va` (`n = 1,372`; `n_platt = 685`, `n_conf = 687`, prevalence `22.56%`, finite-sample Vovk `method="higher"` conformal quantiles). Live CPU `onnxruntime` verification at `bs = 256` reproduces Colab parameters within **`Δ ≤ 0.0013`** (`platt_a` `0.00032`, `platt_b` `0.00008`, `mondrian_q0` `0.00130`, `mondrian_q1` `0.00012`):
 
-| Calibration Parameters (on INT8 `cal_va`) | `platt_a` | `platt_b` | `mondrian_q0` | `mondrian_q1` | ECE | Cal Slope / Intercept | Mondrian Cov (All / C0 / C1) |
+| Calibration (on Unseen INT8 `c_rel`, `n = 687`) | `platt_a` | `platt_b` | `mondrian_q0` | `mondrian_q1` | ECE | Cal Slope / Intercept | Mondrian Cov (All / C0 / C1) |
 |---|---:|---:|---:|---:|---:|---:|---|
-| Pre-quant `bf16` *(superseded)* | `0.65487` | `-0.19401` | `0.39171` | `0.87119` | `0.0436` | `1.1608 / 0.3091` | `90.91% / 89.68% / 94.82%` |
-| **Post-INT8 split cal *(active)*** | **`0.74034`** | **`0.03040`** | **`0.44698`** | **`0.82912`** | **`0.0348`** | **`1.0488 / 0.1004`** | **`90.70% / 90.56% / 91.12%`** |
+| Raw INT8 *(uncalibrated baseline)* | `1.00000` | `0.00000` | `0.50000` | `0.50000` | `0.0375` | `0.9168 / 0.0824` | `78.17% / 97.56% / 11.61%` |
+| **Post-INT8 split cal *(active)*** | **`0.80378`** | **`-0.05473`** | **`0.41982`** | **`0.86002`** | **`0.0334`** | **`1.1409 / 0.1447`** *(Colab `1.1397 / 0.1435`)* | **`90.68% / 90.41% / 91.61%`** |
+
+*(For reference, the initial run's pre-quant `bf16` calibration scored `0.0436` ECE on INT8 logits before post-INT8 split recalibration lowered it to `0.0348`.)*
 
 - **Exported Artifacts (Google Drive `SMILE_FM_65M`):**
   - `smile_fm_65m_fp16.pt`: **`124.03 MB`**
   - `smile_fm_65m_int8.onnx`: **`71.82 MB`** (`75,305,443 B`, down from `257,808,962 B` FP32 via dynamic INT8 `MatMul` quantization + `quant_pre_process`)
 - **Runtime Integration:** `backend/app/services/foundation_predictor.py` runs `smile_fm_65m_int8.onnx` purely on `onnxruntime` CPU (zero `torch` import in `backend/app/`), stripping all country-context epidemiological tokens for de-biased clinical visit inference (`predict_clinical_visit_with_foundation`). Executed outputs & plots are preserved in [`notebooks/SMILE_Colab_L4_Foundation_65M.ipynb`](../notebooks/SMILE_Colab_L4_Foundation_65M.ipynb).
 
-### A.7 Country-Context Shortcut Probe, Hybrid Blend & De-Biased Distillation (`model_diagnostics_report.json`)
-- **Causal Epi-Token Swap (`NLD → COL`, `n = 1,220`):** Original `SMILE-FM-65M` Stage 2 inputs carried 5 country-context aggregate tokens present in LMIC cohorts (`seq_len = 16`) and absent in `NLD` (`seq_len = 13`). Swapping only those tokens onto `NLD` rows shifted mean logit from `-1.9475 → -4.8604` (**`-2.9129` logits**, mean predicted risk `23.94% → 7.68%`). All 5 `unicef_*`/`ifrc_*` context tokens are now dropped from Stage 2 fine-tuning and live teacher inference.
-- **Strict Zero-Overlap Hybrid Blend (`cal_va ∩ m_test`, `n = 208`, prev `23.56%`):**
+### A.7 Adversarial Country-Shortcut Stress Test, Hybrid Blend & De-Biased Distillation (`model_diagnostics_report.json`)
+- **Adversarial Out-of-Distribution Epi-Token Injection (`NLD → COL`, `n = 1,220`):** The cleaned Stage 2 corpus contains **`0`** country-context tokens. Injecting 5 scaled real `COL` tokens (`unicef_stunting_pct`, `unicef_wasting_pct`, `unicef_underweight_pct`, `unicef_ecdi_on_track_pct`, `ifrc_severity_level`) into slots `11..15` at test time shifted mean logit from `-1.6580 → -1.7381` (**`-0.0801` logits**, mean predicted risk `24.69% → 22.86%`) — a **97.3% reduction** versus the initial run's **`-2.9129`** logit shift (`23.94% → 7.68%`).
+- **Strict Zero-Overlap Hybrid Blend (`cal_va ∩ m_test`, `n = 175`, prev `23.43%`):**
 
 | Mix (`FM-65M` / `Edge ONNX`) | AUROC | AUPRC | Brier | Log-Loss |
 |---|---:|---:|---:|---:|
-| `0% FM / 100% GBDT` | `0.7684` | `0.4820` | `0.1517` | `0.4516` |
-| **`20% FM / 80% GBDT`** | **`0.7745`** | **`0.4865`** | **`0.1502`** | **`0.4459`** |
-| `35% FM / 65% GBDT` | `0.7782` | `0.4780` | `0.1497` | `0.4435` |
-| `50% FM / 50% GBDT` | `0.7795` | `0.4721` | `0.1497` | `0.4425` |
-| `100% FM / 0% GBDT` | `0.7812` | `0.4574` | `0.1531` | `0.4487` |
+| **`0% FM / 100% GBDT`** | **`0.7829`** | **`0.5474`** | **`0.1458`** | **`0.4406`** |
+| `20% FM / 80% GBDT` | `0.7807` | `0.5427` | `0.1462` | `0.4412` |
+| `35% FM / 65% GBDT` | `0.7767` | `0.5372` | `0.1467` | `0.4423` |
+| `50% FM / 50% GBDT` | `0.7732` | `0.5300` | `0.1473` | `0.4439` |
+| `100% FM / 0% GBDT` | `0.7628` | `0.4975` | `0.1503` | `0.4529` |
 
-- **De-Biased (No-Epi) Knowledge Distillation → 11-Feature Monotone GBDT (`cal_va`, `n = 1,375`, 5-fold child-grouped CV):**
+*(On this small `n = 175` disjoint `StratifiedGroupKFold` intersection, the shipped `627 KB` edge ensemble slightly leads blended logits, confirming its role as the primary production CPU triage engine.)*
+
+- **De-Biased (No-Epi) Knowledge Distillation → 11-Feature Monotone GBDT (`cal_va`, `n = 1,372`, 5-fold child-grouped CV):**
 
 | Student | Pooled AUROC | Within-`NLD` AUROC | AUPRC | Brier | Trajectory RMSE |
 |---|---:|---:|---:|---:|---:|
-| Hard-Label Monotone GBDT | `0.7593` | `0.7309` | `0.4385` | `0.1568` | `0.9422` |
-| KD (Full-Epi Teacher) | `0.7729` | `0.7460` | `0.4676` | `0.1605` | — |
-| **KD (De-Biased No-Epi Teacher)** | **`0.7727`** | **`0.7466`** | **`0.4647`** | **`0.1609`** | **`0.9370`** |
+| Hard-Label Monotone GBDT | `0.7755` | `0.7496` | `0.4540` | `0.1474` | `0.9344` |
+| **KD (Cleaned De-Biased `FM-65M`)** | **`0.7825`** (`+0.0070`) | **`0.7581`** (`+0.0085`) | **`0.4691`** (`+0.0151`) | `0.1497` | **`0.9320`** |
 
 ---
 
